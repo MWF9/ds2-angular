@@ -9,3 +9,9 @@ The frontend consumes the submitted DS1 Spring Boot REST API from
 
 See [frontend/README.md](./frontend/README.md) for business context, Angular routes,
 backend connection configuration, and build/test commands.
+
+## Team
+
+- Rayen Derbali
+- Mouafek Abidi
+- Tasnim Mousa

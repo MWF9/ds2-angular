@@ -3,6 +3,12 @@
 Orders & stock management for a shop. This frontend consumes, without any change, the
 REST API built for DS1: [MWF9/ds1-spring-bot](https://github.com/MWF9/ds1-spring-bot).
 
+## Team
+
+- Rayen Derbali
+- Mouafek Abidi
+- Tasnim Mousa
+
 ## 1. Business context
 
 A shop sells **products** grouped in **categories** and bought from **suppliers**
