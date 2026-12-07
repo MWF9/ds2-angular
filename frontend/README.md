@@ -32,7 +32,8 @@ Entities used by the frontend: `Category`, `Supplier`, `Product`, `Customer`, `C
 
 ## 2. How to run
 
-**1. Backend (DS1)**, JDK 17+, port 8080:
+**1. Backend (DS1)**, JDK 17+, port 8080. The controllers must contain
+`@CrossOrigin(origins = "http://localhost:4200")` (see §3):
 
 ```bash
 git clone https://github.com/MWF9/ds1-spring-bot.git
@@ -49,30 +50,32 @@ Check that it works: `curl http://localhost:8080/api/products`
 
 ```bash
 cd frontend
-npm install
-npm start          # = ng serve, uses proxy.conf.json
+npm install        # Angular + Bootstrap 5
+npm start          # = ng serve → http://localhost:4200
 ```
-
-Open <http://localhost:4200>.
 
 Other commands: `npx ng build` (production build in `dist/`) and `npx ng test --watch=false` (unit tests).
 
 ## 3. Backend connection configuration
 
-| File | Role |
+The Angular app calls the Spring Boot API **directly**, the same way as in the course sample:
+
+| Where | What |
 |---|---|
-| `src/environments/environment.ts` | `apiUrl: '/api'`. Every service builds its URLs from it, e.g. `${environment.apiUrl}/products`. |
-| `proxy.conf.json` | During `ng serve`, every request to `/api/**` is forwarded to `http://localhost:8080`. |
-| `angular.json` → `serve.options.proxyConfig` | Enables the proxy. |
+| `src/environments/environment.ts` | `apiUrl: 'http://localhost:8080/api'`. Every service builds its URLs from it, e.g. `${environment.apiUrl}/products`. |
+| Each DS1 controller (`CategoryController`, `SupplierController`, `ProductController`, `CustomerController`, `OrderController`, `StockMovementController`) | `@CrossOrigin(origins = "http://localhost:4200")` under `@RequestMapping`, so the browser accepts responses from port 8080 for a page served on port 4200 (CORS). |
 | `src/app/app.config.ts` | `provideHttpClient(withInterceptors([httpErrorInterceptor]))` and `provideRouter(routes, withComponentInputBinding())`. |
 
-```json
-{ "/api": { "target": "http://localhost:8080", "secure": false, "changeOrigin": true } }
-```
+To use another backend address, change `apiUrl` (and the allowed origin in `@CrossOrigin`
+if the frontend port changes). You can check CORS with
+`curl -i -H "Origin: http://localhost:4200" http://localhost:8080/api/categories`: the response must contain
+`Access-Control-Allow-Origin: http://localhost:4200`.
 
-The browser only talks to `localhost:4200`, so there is no cross-origin request and the
-Spring Boot API needs **no CORS configuration**. To use another backend address, change
-`target` in `proxy.conf.json`.
+**Styling:** Bootstrap 5 (`npm install bootstrap`), loaded in `angular.json` → `build.options.styles`
+before `src/styles.css`. It uses the same classes as the course sample: `navbar navbar-light bg-light`,
+`table table-bordered table-hover` with `thead.table-light`, `badge bg-secondary`,
+`btn-sm btn-outline-primary/danger`, `form-control` + `is-invalid` + `invalid-feedback`,
+and modal forms.
 
 ## 4. Angular routes
 
@@ -80,31 +83,29 @@ Spring Boot API needs **no CORS configuration**. To use another backend address,
 |---|---|---|
 | `/` | redirect → `/dashboard` | |
 | `/dashboard` | `DashboardComponent` | `GET /products`, `/customers`, `/orders`, `/products/low-stock`, `/orders/stats/top-customers?limit=5`, `/orders/stats/best-sellers?limit=5` |
-| `/categories` | `CategoryListComponent` | `GET /categories`, `DELETE /categories/{id}` |
-| `/categories/new` | `CategoryFormComponent` | `POST /categories` |
-| `/categories/:id/edit` | `CategoryFormComponent` | `GET /categories/{id}`, `PUT /categories/{id}` |
-| `/suppliers` | `SupplierListComponent` | `GET /suppliers`, `DELETE /suppliers/{id}` |
-| `/suppliers/new` | `SupplierFormComponent` | `POST /suppliers` |
-| `/suppliers/:id/edit` | `SupplierFormComponent` | `GET /suppliers/{id}`, `PUT /suppliers/{id}` |
-| `/products` | `ProductListComponent` (+ `ProductCardComponent`) | `GET /products`, `/products/search?name=`, `/products/filter?categoryId=&minPrice=&maxPrice=`, `/products/low-stock`, `GET /categories`, `DELETE /products/{id}` |
-| `/products/new` | `ProductFormComponent` | `GET /categories`, `GET /suppliers`, `POST /products` (`ProductRequest`) |
-| `/products/:id` | `ProductDetailsComponent` | `GET /products/{id}`, `/suppliers/by-product/{id}`, `/stock-movements/by-product/{id}`, `DELETE /products/{id}` |
-| `/products/:id/edit` | `ProductFormComponent` | `GET /products/{id}`, `PUT /products/{id}` (`ProductRequest`) |
-| `/customers` | `CustomerListComponent` | `GET /customers`, `DELETE /customers/{id}` |
-| `/customers/new` | `CustomerFormComponent` | `POST /customers` |
-| `/customers/:id` | `CustomerDetailsComponent` | `GET /customers/{id}`, `GET /customers/{id}/orders`, `DELETE /customers/{id}` |
-| `/customers/:id/edit` | `CustomerFormComponent` | `GET /customers/{id}`, `PUT /customers/{id}` |
-| `/orders` | `OrderListComponent` | `GET /orders`, `/orders/search?status=&from=&to=`, `DELETE /orders/{id}` |
-| `/orders/new` | `OrderFormComponent` | `GET /customers`, `GET /products`, `POST /orders` (`OrderRequest`) |
+| `/categories` | `CategoryListComponent` (+ modal `CategoryFormComponent`) | `GET /categories`, `GET/POST/PUT /categories/{id}`, `DELETE /categories/{id}` |
+| `/categories/new` · `/categories/:id/edit` | list + form modal opened in add / edit mode | |
+| `/suppliers` | `SupplierListComponent` (+ modal `SupplierFormComponent`) | `GET /suppliers`, `GET/POST/PUT/DELETE /suppliers/{id}` |
+| `/suppliers/new` · `/suppliers/:id/edit` | list + form modal | |
+| `/products` | `ProductListComponent` (+ `ProductCardComponent`, modal `ProductFormComponent`) | `GET /products`, `/products/search?name=`, `/products/filter?categoryId=&minPrice=&maxPrice=`, `/products/low-stock`, `POST/PUT /products` (`ProductRequest`), `DELETE /products/{id}` |
+| `/products/new` · `/products/:id/edit` | list + form modal | |
+| `/products/:id` | `ProductDetailsComponent` (+ edit modal) | `GET /products/{id}`, `/suppliers/by-product/{id}`, `/stock-movements/by-product/{id}`, `DELETE /products/{id}` |
+| `/customers` | `CustomerListComponent` (+ modal `CustomerFormComponent`) | `GET /customers`, `GET/POST/PUT/DELETE /customers/{id}` |
+| `/customers/new` · `/customers/:id/edit` | list + form modal | |
+| `/customers/:id` | `CustomerDetailsComponent` (+ edit modal) | `GET /customers/{id}`, `GET /customers/{id}/orders`, `DELETE /customers/{id}` |
+| `/orders` | `OrderListComponent` (+ modal `OrderFormComponent`) | `GET /orders`, `/orders/search?status=&from=&to=`, `POST /orders` (`OrderRequest`), `DELETE /orders/{id}` |
+| `/orders/new` | list + "new order" modal | |
 | `/orders/:id` | `OrderDetailsComponent` | `GET /orders/{id}`, `PUT /orders/{id}/status` (`StatusUpdateRequest`), `DELETE /orders/{id}` |
-| `/stock-movements` | `StockMovementListComponent` | `GET /stock-movements`, `DELETE /stock-movements/{id}` |
-| `/stock-movements/new` | `StockMovementFormComponent` | `GET /products`, `POST /stock-movements` (`StockMovementRequest`). Accepts `?productId=`. |
-| `/stock-movements/:id/edit` | `StockMovementFormComponent` (reason only) | `GET /stock-movements/{id}`, `PUT /stock-movements/{id}` (`ReasonUpdateRequest`) |
+| `/stock-movements` | `StockMovementListComponent` (+ modal `StockMovementFormComponent`) | `GET /stock-movements`, `POST /stock-movements` (`StockMovementRequest`), `PUT /stock-movements/{id}` (`ReasonUpdateRequest`), `DELETE /stock-movements/{id}` |
+| `/stock-movements/new` (`?productId=`) · `/stock-movements/:id/edit` | list + form modal (edit = reason only) | |
 | `**` | `NotFoundComponent` | |
 
 All endpoints are prefixed with `/api`. There is no `/orders/:id/edit` because the API has no
 "update order" endpoint: after creation, only the status can change (on the details page).
-Every page is lazy-loaded with `loadComponent`. The sidebar uses `routerLink` + `routerLinkActive`.
+Add/edit forms are **modals hosted by the list page**, as in the course sample. The "Add"/"Edit"
+buttons open them directly. The `/new` and `/:id/edit` URLs open the same modal: the route
+data `formMode` and `:id` reach the list's `@Input()`s through `withComponentInputBinding()`.
+Every page is lazy-loaded with `loadComponent`. The navbar uses `routerLink` + `routerLinkActive="active"`.
 
 ## 5. Project structure
 
@@ -125,7 +126,7 @@ src/app/
 ├─ pipes/         stock-status.pipe.ts  order-status-label.pipe.ts
 ├─ utils/         server-errors.ts  validation-messages.ts
 ├─ app.routes.ts  app.config.ts
-└─ app.ts / app.html / app.css      (shell: sidebar + toasts + <router-outlet>)
+└─ app.ts / app.html / app.css      (shell: Bootstrap navbar + toasts + <router-outlet>)
 ```
 
 The **models** mirror the Java classes exactly: `Long`/`int`/`BigDecimal` become `number`,
@@ -144,21 +145,24 @@ Products, orders and stock movements are **sent as DTOs** (`ProductRequest` with
 | **Event binding** `(x)` | `(click)`, `(ngSubmit)`, `(change)` on the supplier checkboxes (`product-form`) | |
 | **Two-way binding** `[(ngModel)]` | `product-list.component.html` (search + filters), `order-list.component.html` (status / from / to), `order-details` (status select) | `FormsModule` |
 | **@if / @for / @empty / @switch** | all templates (`@for … track …`, `@empty` for empty lists) | built-in control flow |
+| ***ngIf / *ngFor** | `*ngIf="showModal"` on the form modal in every list, `*ngFor` on the category options of `product-form` | classic syntax, like the course sample |
 | **ngClass** | `product-card` (red card), `stock-movement-list` (IN/OUT), `alert` (toast type), `order-status-badge` | |
 | **ngStyle** | `order-status-badge.component.ts` (cancelled status struck through) | |
-| **@Input** | `ProductCardComponent.product`, `OrderStatusBadgeComponent.status`, `ConfirmDialogComponent.message/title/busy`, route params `id` in forms/details | |
-| **@Output + EventEmitter** | `ProductCardComponent.selected/edited/deleted` → handled by `ProductListComponent`. `ConfirmDialogComponent.confirmed/cancelled` → used by every list/details page before a delete | |
+| **@Input** | every `*-form` modal: `@Input() id` (null = add), passed by the list. Also `ProductCardComponent.product`, `OrderStatusBadgeComponent.status`, `ConfirmDialogComponent.message/title/busy`, and route params/data bound to the lists and details pages | |
+| **@Output + EventEmitter** | every `*-form` modal: `saved` / `closed` → the list closes the modal (and refreshes). `ProductCardComponent.selected/edited/deleted` → `ProductListComponent`. `ConfirmDialogComponent.confirmed/cancelled` → before every delete | |
 | **Built-in pipes** | `currency:'TND'`, `date:'dd/MM/yyyy HH:mm'`, `uppercase` (SKU), `lowercase`, `titlecase` (customer names) | |
 | **Custom pipes** | `pipes/stock-status.pipe.ts` (`product \| stockStatus` → "Out of stock / Low stock / In stock"), `pipes/order-status-label.pipe.ts` (`PENDING` → "Pending") | both `pure: true`, unit-tested |
 | **ngOnInit** | every list / form / details component | loads the data when the component is created |
+| **ngOnChanges** | every `*-form` modal | the same form instance must react when the parent passes a different item: a new `id` → GET + `patchValue`, `null` → `form.reset()` (like the course's `DepartmentForm`) |
 | **ngOnChanges** | `ProductCardComponent`, `OrderStatusBadgeComponent` | the CSS class / stock gauge is recomputed only when the `@Input` changes (new search result, status updated on the details page) |
+| **ngOnChanges** | list pages | opens the modal when the URL is `/x/new` or `/x/:id/edit` (route data/param inputs) |
 | **ngDoCheck** | `OrderFormComponent` | the `FormArray` lines change without any `@Input` change, so `ngOnChanges` cannot see them. `ngDoCheck` recomputes the estimated total |
 | **ngOnDestroy** | `ProductListComponent` | the debounced search uses a `Subject` subscription. `destroy$` + `takeUntil` stop it when the page is left (no memory leak, no request for a destroyed component) |
 | **Reactive forms + validation** | `*-form.component.ts` | validators mirror the backend annotations: `required` (`@NotBlank`/`@NotNull`), `maxLength(100/150/255/30)` (`@Size`), `email` (`@Email`), `min(0.01)` (`@Positive`), `min(0)` / `min(1)` (`@Min`) |
 | **Error messages** | under each field when `touched && invalid` (`utils/validation-messages.ts`) | submit disabled while invalid or saving |
 | **Same form for add / edit** | category, supplier, customer, product, stock movement | `id` present → `GET` + `patchValue` + `PUT`, otherwise `POST` |
 | **FormArray** | `order-form` | dynamic order lines, live total, stock warning |
-| **One service per entity + HttpClient** | `service/*.service.ts` | typed `Observable<T>`, `HttpParams` for query strings |
+| **One service per entity + HttpClient** | `service/*.service.ts` | the course's pattern: `BehaviorSubject` list + `x$` observable + `loadAll()`; `create/update/delete` reload it with `tap()`. Lists display `x$ \| async`. Custom queries return typed `Observable<T>` with `HttpParams` |
 | **HTTP error handling** | `interceptors/http-error.interceptor.ts`, `utils/server-errors.ts` | see below |
 
 ### HTTP error handling
@@ -174,5 +178,6 @@ Products, orders and stock movements are **sent as DTOs** (`ProductRequest` with
 - **409** (duplicate, not enough stock, final order status, data still in use): the message is
   shown in an alert above the form or as a toast. The form keeps what the user typed.
 - **UI consistency**: `finalize()` always resets `loading` / `saving` / `deleting`, the confirm
-  dialog always closes, a row is removed **only after a 204**, a failed status change puts the
-  select back on the real status, and lists offer "Try again" when loading fails.
+  dialog always closes, the list is reloaded **only after a successful write** (`tap` is skipped on error),
+  the modal stays open with the user's input after a failed save, a failed status change puts the
+  select back on the real status, and a failed `loadAll()` keeps the previous list.
