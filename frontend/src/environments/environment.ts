@@ -1,8 +1,8 @@
 /**
  * Backend connection: every service builds its URLs from apiUrl.
- * '/api' is forwarded to http://localhost:8080 by proxy.conf.json during `ng serve`,
- * so the Spring Boot API needs no CORS configuration.
+ * The Spring Boot controllers allow this Angular dev server with
+ * @CrossOrigin(origins = "http://localhost:4200"), so the browser can call the API directly.
  */
 export const environment = {
-  apiUrl: '/api',
+  apiUrl: 'http://localhost:8080/api',
 };
