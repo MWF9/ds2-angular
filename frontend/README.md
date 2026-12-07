@@ -46,6 +46,10 @@ docker compose up -d && mvn spring-boot:run
 
 Check that it works: `curl http://localhost:8080/api/products`
 
+> **Windows tip:** if `mvn spring-boot:run` fails with `ClassNotFoundException: com.mwf9.projet.ProjetApplication`,
+> the folder path probably contains accents, spaces or parentheses (e.g. `Développement JEE`). Build a jar and run it instead:
+> `mvn package -DskipTests` then `java -jar target/projet-0.0.1-SNAPSHOT.jar --spring.profiles.active=h2`.
+
 **2. Frontend** (Node 20+):
 
 ```bash
