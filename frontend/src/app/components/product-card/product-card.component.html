@@ -1,0 +1,27 @@
+<!-- ngClass: the whole card gets a red border when the product must be reordered -->
+<article class="product-card" [ngClass]="{ 'product-card-low': isLow }">
+  <div class="product-card-top">
+    <span class="sku">{{ product.sku | uppercase }}</span>
+    <span class="status-pill" [ngClass]="isLow ? 'status-out' : 'status-in'">{{ product | stockStatus }}</span>
+  </div>
+
+  <h3>{{ product.name }}</h3>
+  <p class="product-card-category">{{ product.category.name }}</p>
+  <p class="product-card-price">{{ product.price | currency: 'TND' }}</p>
+
+  <div class="stock-meter-label">
+    <span>Stock: <strong>{{ product.stockQuantity }}</strong></span>
+    <span>Reorder at {{ product.reorderLevel }}</span>
+  </div>
+  <div class="stock-meter-track">
+    <!-- Property binding on a style + class binding -->
+    <div class="stock-meter-fill" [style.width.%]="stockPercent" [class.fill-low]="isLow" [class.fill-ok]="!isLow"></div>
+  </div>
+
+  <div class="inline-actions product-card-actions">
+    <!-- Event binding: the child only emits, the parent decides -->
+    <button type="button" class="text-button" (click)="selected.emit(product)">View</button>
+    <button type="button" class="text-button" (click)="edited.emit(product)">Edit</button>
+    <button type="button" class="text-button danger-text" (click)="deleted.emit(product)">Delete</button>
+  </div>
+</article>
