@@ -90,7 +90,7 @@
             <tbody>
               @for (o of recent(d.orders); track o.id) {
                 <tr>
-                  <td><a [routerLink]="['/orders', o.id]">#{{ o.id }}</a> <small class="text-muted">{{ o.orderDate | date: 'dd/MM HH:mm' }}</small></td>
+                  <td><a [routerLink]="['/orders', o.id]">#{{ o.id }}</a><small class="text-muted ms-2">{{ o.orderDate | date: 'dd/MM HH:mm' }}</small></td>
                   <td>{{ o.customer.firstName }} {{ o.customer.lastName }}</td>
                   <td>{{ o.totalAmount | currency: 'TND' }}</td>
                   <td><app-order-status-badge [status]="o.status" /></td>

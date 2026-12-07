@@ -7,7 +7,7 @@
         <small class="text-muted">Order #{{ o.id }} · {{ o.orderDate | date: 'dd/MM/yyyy HH:mm' }}</small>
         <h4 class="mb-0">
           <a class="text-decoration-none" [routerLink]="['/customers', o.customer.id]">{{ o.customer.firstName }} {{ o.customer.lastName }}</a>
-          <app-order-status-badge [status]="o.status" />
+          <app-order-status-badge class="ms-2 fs-6 align-middle" [status]="o.status" />
         </h4>
       </div>
       <div>
