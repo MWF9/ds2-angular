@@ -1,0 +1,140 @@
+<section class="welcome-banner">
+  <div>
+    <p class="eyebrow">{{ today | date: 'EEEE d MMMM y' }}</p>
+    <h1>Orders &amp; stock management</h1>
+    <p>Every order decreases stock and records a movement; cancelling an order restores it.</p>
+  </div>
+  <a class="button button-light" routerLink="/orders/new">+ New order</a>
+</section>
+
+@if (loadFailed()) {
+  <div class="alert alert-error" role="alert">
+    <span>The dashboard could not be loaded.</span>
+    <button class="text-button" type="button" (click)="load()">Try again</button>
+  </div>
+}
+
+@if (loading()) {
+  <p class="loading-message">Loading dashboard…</p>
+} @else if (data(); as d) {
+  <section class="stats-grid">
+    <a class="stat-card" routerLink="/products">
+      <span class="stat-icon icon-blue">P</span>
+      <span class="stat-label">Products</span>
+      <strong>{{ d.productCount }}</strong>
+      <span class="stat-link">View catalogue →</span>
+    </a>
+    <a class="stat-card" routerLink="/customers">
+      <span class="stat-icon icon-purple">C</span>
+      <span class="stat-label">Customers</span>
+      <strong>{{ d.customerCount }}</strong>
+      <span class="stat-link">View customers →</span>
+    </a>
+    <a class="stat-card" routerLink="/orders">
+      <span class="stat-icon icon-green">O</span>
+      <span class="stat-label">Orders</span>
+      <strong>{{ d.orders.length }}</strong>
+      <span class="stat-link">View orders →</span>
+    </a>
+    <a class="stat-card" routerLink="/orders">
+      <span class="stat-icon icon-orange">TND</span>
+      <span class="stat-label">Revenue (excluding cancelled)</span>
+      <strong>{{ revenue(d.orders) | currency: 'TND' }}</strong>
+      <span class="stat-link">View orders →</span>
+    </a>
+  </section>
+
+  <section class="dashboard-columns">
+    <div class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Low stock</h2>
+          <p>GET /api/products/low-stock — stock ≤ reorder level</p>
+        </div>
+        <a class="subtle-link" routerLink="/stock-movements/new">+ Restock</a>
+      </div>
+      <div class="compact-list">
+        @for (p of d.lowStock; track p.id) {
+          <a class="compact-row" [routerLink]="['/products', p.id]">
+            <span class="stock-mark">{{ p.stockQuantity }}</span>
+            <span class="compact-main"><strong>{{ p.name }}</strong><small>{{ p.sku }} · reorder at {{ p.reorderLevel }}</small></span>
+            <span class="compact-end"><span class="status-pill status-out">{{ p | stockStatus }}</span></span>
+          </a>
+        } @empty {
+          <p class="empty-message">All products are above their reorder level.</p>
+        }
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Top 5 customers</h2>
+          <p>GET /api/orders/stats/top-customers</p>
+        </div>
+      </div>
+      <div class="compact-list">
+        @for (c of d.topCustomers; track c.customerId; let i = $index) {
+          <a class="compact-row" [routerLink]="['/customers', c.customerId]">
+            <span class="avatar">{{ i + 1 }}</span>
+            <span class="compact-main"><strong>{{ c.firstName + ' ' + c.lastName | titlecase }}</strong></span>
+            <span class="compact-end"><strong>{{ c.totalSpent | currency: 'TND' }}</strong></span>
+          </a>
+        } @empty {
+          <p class="empty-message">No orders yet.</p>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="dashboard-columns">
+    <div class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Recent orders</h2>
+          <p>The 5 latest orders</p>
+        </div>
+        <a class="subtle-link" routerLink="/orders">All orders →</a>
+      </div>
+      <div class="compact-list">
+        @for (o of recent(d.orders); track o.id) {
+          <a class="compact-row" [routerLink]="['/orders', o.id]">
+            <span class="avatar">#{{ o.id }}</span>
+            <span class="compact-main">
+              <strong>{{ o.customer.firstName }} {{ o.customer.lastName }}</strong>
+              <small>{{ o.orderDate | date: 'dd/MM/yyyy HH:mm' }}</small>
+            </span>
+            <span class="compact-end">
+              <strong>{{ o.totalAmount | currency: 'TND' }}</strong>
+              <app-order-status-badge [status]="o.status" />
+            </span>
+          </a>
+        } @empty {
+          <p class="empty-message">No orders yet.</p>
+        }
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Best sellers</h2>
+          <p>GET /api/orders/stats/best-sellers</p>
+        </div>
+      </div>
+      <div class="compact-list">
+        @for (s of d.bestSellers; track s.productId) {
+          <a class="compact-row" [routerLink]="['/products', s.productId]">
+            <span class="compact-main">
+              <strong>{{ s.productName }}</strong>
+              <span class="mini-meter"><span class="mini-meter-fill fill-ok" [style.width.%]="barWidth(s.totalSold, d.bestSellers)"></span></span>
+            </span>
+            <span class="compact-end"><strong>{{ s.totalSold }}</strong><small>units sold</small></span>
+          </a>
+        } @empty {
+          <p class="empty-message">No sales yet.</p>
+        }
+      </div>
+    </div>
+  </section>
+}

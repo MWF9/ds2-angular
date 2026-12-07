@@ -1,0 +1,53 @@
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Purchasing</p>
+    <h1>Suppliers</h1>
+    <p class="page-description">Companies that supply the products (many-to-many with products).</p>
+  </div>
+  <a class="button button-primary" routerLink="/suppliers/new">+ New supplier</a>
+</section>
+
+<section class="panel">
+  @if (loading()) {
+    <p class="loading-message">Loading suppliers…</p>
+  } @else if (loadFailed()) {
+    <div class="alert alert-error">
+      <span>Suppliers could not be loaded.</span>
+      <button type="button" class="text-button" (click)="load()">Try again</button>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (supplier of suppliers(); track supplier.id) {
+            <tr>
+              <td>{{ supplier.id }}</td>
+              <td><strong>{{ supplier.name }}</strong></td>
+              <td><a class="subtle-link" [href]="'mailto:' + supplier.email">{{ supplier.email | lowercase }}</a></td>
+              <td>{{ supplier.phone || '—' }}</td>
+              <td class="row-actions">
+                <a class="text-button" [routerLink]="['/suppliers', supplier.id, 'edit']">Edit</a>
+                <button type="button" class="text-button danger-text" (click)="toDelete.set(supplier)">Delete</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="empty-message">No suppliers yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+@if (toDelete(); as supplier) {
+  <app-confirm-dialog
+    title="Delete supplier"
+    [message]="'Delete the supplier ' + supplier.name + '?'"
+    [busy]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="toDelete.set(null)"
+  />
+}

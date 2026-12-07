@@ -1,0 +1,65 @@
+@if (loading()) {
+  <p class="loading-message">Loading customer…</p>
+} @else if (customer(); as c) {
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">Customer #{{ c.id }}</p>
+      <h1>{{ c.firstName + ' ' + c.lastName | titlecase }}</h1>
+    </div>
+    <div class="heading-actions">
+      <a class="button button-quiet" routerLink="/customers">← Back</a>
+      <a class="button button-quiet" [routerLink]="['/customers', c.id, 'edit']">Edit</a>
+      <button type="button" class="button button-danger" (click)="confirming.set(true)">Delete</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="detail-grid">
+      <div class="detail-item"><span>Email</span><strong>{{ c.email }}</strong></div>
+      <div class="detail-item"><span>Phone</span><strong>{{ c.phone || '—' }}</strong></div>
+      <div class="detail-item"><span>City</span><strong>{{ c.city || '—' }}</strong></div>
+      <div class="detail-item"><span>Orders</span><strong>{{ orders().length }}</strong></div>
+      <div class="detail-item"><span>Total spent (excluding cancelled)</span><strong>{{ totalSpent() | currency: 'TND' }}</strong></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Orders</h2>
+        <p>GET /api/customers/{{ c.id }}/orders</p>
+      </div>
+      <a class="subtle-link" routerLink="/orders/new">+ New order</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          @for (order of orders(); track order.id) {
+            <tr>
+              <td><a class="subtle-link" [routerLink]="['/orders', order.id]">#{{ order.id }}</a></td>
+              <td>{{ order.orderDate | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ order.items.length }}</td>
+              <td>{{ order.totalAmount | currency: 'TND' }}</td>
+              <td><app-order-status-badge [status]="order.status" /></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="empty-message">This customer has no orders yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @if (confirming()) {
+    <app-confirm-dialog
+      title="Delete customer"
+      [message]="'Delete ' + c.firstName + ' ' + c.lastName + '? A customer who has orders cannot be deleted.'"
+      [busy]="deleting()"
+      (confirmed)="delete()"
+      (cancelled)="confirming.set(false)"
+    />
+  }
+}

@@ -1,0 +1,94 @@
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Products</p>
+    <h1>{{ isEdit ? 'Edit product' : 'New product' }}</h1>
+  </div>
+</section>
+
+@if (loading()) {
+  <p class="loading-message">Loading form…</p>
+} @else {
+  <form class="panel form-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (serverError()) {
+      <div class="alert alert-error" role="alert">{{ serverError() }}</div>
+    }
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="name">Name <span class="required-mark">*</span></label>
+        <input id="name" type="text" formControlName="name" [class.invalid]="showError('name')" />
+        @if (showError('name')) {
+          <span class="field-error">{{ message('name', 'Name') }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="sku">SKU <span class="required-mark">*</span></label>
+        <input id="sku" type="text" formControlName="sku" placeholder="ELEC-001" [class.invalid]="showError('sku')" />
+        @if (showError('sku')) {
+          <span class="field-error">{{ message('sku', 'SKU') }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="price">Price (TND) <span class="required-mark">*</span></label>
+        <input id="price" type="number" step="0.01" min="0.01" formControlName="price" [class.invalid]="showError('price')" />
+        @if (showError('price')) {
+          <span class="field-error">{{ message('price', 'Price') }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="categoryId">Category <span class="required-mark">*</span></label>
+        <select id="categoryId" formControlName="categoryId" [class.invalid]="showError('categoryId')">
+          <option [ngValue]="null" disabled>— choose a category —</option>
+          @for (c of categories(); track c.id) {
+            <option [ngValue]="c.id">{{ c.name }}</option>
+          }
+        </select>
+        @if (showError('categoryId')) {
+          <span class="field-error">{{ message('categoryId', 'Category') }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="stockQuantity">Stock quantity <span class="required-mark">*</span></label>
+        <input id="stockQuantity" type="number" step="1" min="0" formControlName="stockQuantity" [class.invalid]="showError('stockQuantity')" />
+        @if (showError('stockQuantity')) {
+          <span class="field-error">{{ message('stockQuantity', 'Stock quantity') }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="reorderLevel">Reorder level <span class="required-mark">*</span></label>
+        <input id="reorderLevel" type="number" step="1" min="0" formControlName="reorderLevel" [class.invalid]="showError('reorderLevel')" />
+        @if (showError('reorderLevel')) {
+          <span class="field-error">{{ message('reorderLevel', 'Reorder level') }}</span>
+        }
+      </div>
+
+      <fieldset class="field field-wide checkbox-group">
+        <legend>Suppliers</legend>
+        @for (s of suppliers(); track s.id) {
+          <label class="checkbox-inline">
+            <input
+              type="checkbox"
+              [checked]="isSupplierChecked(s.id!)"
+              (change)="toggleSupplier(s.id!, $any($event.target).checked)"
+            />
+            {{ s.name }}
+          </label>
+        } @empty {
+          <span class="field-hint">No suppliers yet — <a routerLink="/suppliers/new">add one</a>.</span>
+        }
+      </fieldset>
+    </div>
+
+    <div class="form-actions">
+      <a class="button button-quiet" [routerLink]="isEdit ? ['/products', id] : ['/products']">Cancel</a>
+      <button type="submit" class="button button-primary" [disabled]="form.invalid || saving()">
+        {{ saving() ? 'Saving…' : isEdit ? 'Update' : 'Create' }}
+      </button>
+    </div>
+  </form>
+}

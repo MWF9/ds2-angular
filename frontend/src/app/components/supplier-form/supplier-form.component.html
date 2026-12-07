@@ -1,0 +1,49 @@
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Suppliers</p>
+    <h1>{{ isEdit ? 'Edit supplier' : 'New supplier' }}</h1>
+  </div>
+</section>
+
+@if (loading()) {
+  <p class="loading-message">Loading supplier…</p>
+} @else {
+  <form class="panel form-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (serverError()) {
+      <div class="alert alert-error" role="alert">{{ serverError() }}</div>
+    }
+
+    <div class="form-grid">
+      <div class="field field-wide">
+        <label for="name">Name <span class="required-mark">*</span></label>
+        <input id="name" type="text" formControlName="name" [class.invalid]="showError('name')" />
+        @if (showError('name')) {
+          <span class="field-error">{{ message('name', 'Name') }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="email">Email <span class="required-mark">*</span></label>
+        <input id="email" type="email" formControlName="email" [class.invalid]="showError('email')" />
+        @if (showError('email')) {
+          <span class="field-error">{{ message('email', 'Email') }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="phone">Phone</label>
+        <input id="phone" type="tel" formControlName="phone" [class.invalid]="showError('phone')" />
+        @if (showError('phone')) {
+          <span class="field-error">{{ message('phone', 'Phone') }}</span>
+        }
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a class="button button-quiet" routerLink="/suppliers">Cancel</a>
+      <button type="submit" class="button button-primary" [disabled]="form.invalid || saving()">
+        {{ saving() ? 'Saving…' : isEdit ? 'Update' : 'Create' }}
+      </button>
+    </div>
+  </form>
+}

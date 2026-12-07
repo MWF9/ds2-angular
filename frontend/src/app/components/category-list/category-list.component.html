@@ -1,0 +1,52 @@
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Catalogue</p>
+    <h1>Categories</h1>
+    <p class="page-description">Groups used to organise the products.</p>
+  </div>
+  <a class="button button-primary" routerLink="/categories/new">+ New category</a>
+</section>
+
+<section class="panel">
+  @if (loading()) {
+    <p class="loading-message">Loading categories…</p>
+  } @else if (loadFailed()) {
+    <div class="alert alert-error">
+      <span>Categories could not be loaded.</span>
+      <button type="button" class="text-button" (click)="load()">Try again</button>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Name</th><th>Description</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (category of categories(); track category.id) {
+            <tr>
+              <td>{{ category.id }}</td>
+              <td><strong>{{ category.name }}</strong></td>
+              <td>{{ category.description || '—' }}</td>
+              <td class="row-actions">
+                <a class="text-button" [routerLink]="['/categories', category.id, 'edit']">Edit</a>
+                <button type="button" class="text-button danger-text" (click)="toDelete.set(category)">Delete</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="empty-message">No categories yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+@if (toDelete(); as category) {
+  <app-confirm-dialog
+    title="Delete category"
+    [message]="'Delete the category ' + category.name + '? A category that still has products cannot be deleted.'"
+    [busy]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="toDelete.set(null)"
+  />
+}

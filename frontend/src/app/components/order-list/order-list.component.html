@@ -1,0 +1,84 @@
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Sales</p>
+    <h1>Orders</h1>
+    <p class="page-description">Creating an order decreases stock; cancelling or deleting an active order restores it.</p>
+  </div>
+  <a class="button button-primary" routerLink="/orders/new">+ New order</a>
+</section>
+
+<section class="panel">
+  <form class="filter-form filter-form-flat" (ngSubmit)="search()">
+    <label>
+      Status
+      <!-- Two-way binding on the search criteria -->
+      <select name="status" [(ngModel)]="status">
+        @for (s of statuses; track s) {
+          <option [value]="s">{{ s | orderStatusLabel }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      From
+      <input type="date" name="from" [(ngModel)]="from" required />
+    </label>
+    <label>
+      To
+      <input type="date" name="to" [(ngModel)]="to" required />
+    </label>
+    <button type="submit" class="button button-primary">Search</button>
+    @if (filtered()) {
+      <button type="button" class="button button-quiet" (click)="loadAll()">Show all</button>
+    }
+  </form>
+</section>
+
+<section class="panel">
+  @if (loading()) {
+    <p class="loading-message">Loading orders…</p>
+  } @else if (loadFailed()) {
+    <div class="alert alert-error">
+      <span>Orders could not be loaded.</span>
+      <button type="button" class="text-button" (click)="loadAll()">Try again</button>
+    </div>
+  } @else {
+    @if (filtered()) {
+      <p class="result-caption">{{ orders().length }} {{ status | orderStatusLabel | lowercase }} order(s) between {{ from | date: 'dd/MM/yyyy' }} and {{ to | date: 'dd/MM/yyyy' }}</p>
+    }
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Order</th><th>Customer</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (order of orders(); track order.id) {
+            <tr>
+              <td><a class="subtle-link" [routerLink]="['/orders', order.id]">#{{ order.id }}</a></td>
+              <td>{{ order.customer.firstName }} {{ order.customer.lastName }}</td>
+              <td>{{ order.orderDate | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ order.items.length }}</td>
+              <td><strong>{{ order.totalAmount | currency: 'TND' }}</strong></td>
+              <td><app-order-status-badge [status]="order.status" /></td>
+              <td class="row-actions">
+                <a class="text-button" [routerLink]="['/orders', order.id]">View</a>
+                <button type="button" class="text-button danger-text" (click)="toDelete.set(order)">Delete</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="empty-message">No orders found.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+@if (toDelete(); as order) {
+  <app-confirm-dialog
+    title="Delete order"
+    [message]="'Delete order #' + order.id + '? If it is still active, its products go back to stock.'"
+    [busy]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="toDelete.set(null)"
+  />
+}

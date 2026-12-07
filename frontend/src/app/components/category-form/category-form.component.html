@@ -1,0 +1,42 @@
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Categories</p>
+    <h1>{{ isEdit ? 'Edit category' : 'New category' }}</h1>
+  </div>
+</section>
+
+@if (loading()) {
+  <p class="loading-message">Loading category…</p>
+} @else {
+  <form class="panel form-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (serverError()) {
+      <div class="alert alert-error" role="alert">{{ serverError() }}</div>
+    }
+
+    <div class="form-grid">
+      <div class="field field-wide">
+        <label for="name">Name <span class="required-mark">*</span></label>
+        <input id="name" type="text" formControlName="name" [class.invalid]="showError('name')" />
+        @if (showError('name')) {
+          <span class="field-error">{{ message('name', 'Name') }}</span>
+        }
+      </div>
+
+      <div class="field field-wide">
+        <label for="description">Description</label>
+        <textarea id="description" rows="3" formControlName="description" [class.invalid]="showError('description')"></textarea>
+        <small class="field-hint">{{ form.controls.description.value.length }}/255</small>
+        @if (showError('description')) {
+          <span class="field-error">{{ message('description', 'Description') }}</span>
+        }
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a class="button button-quiet" routerLink="/categories">Cancel</a>
+      <button type="submit" class="button button-primary" [disabled]="form.invalid || saving()">
+        {{ saving() ? 'Saving…' : isEdit ? 'Update' : 'Create' }}
+      </button>
+    </div>
+  </form>
+}

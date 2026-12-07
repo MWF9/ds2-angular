@@ -1,0 +1,56 @@
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Inventory</p>
+    <h1>Stock movements</h1>
+    <p class="page-description">Every stock entry (IN) and exit (OUT), manual or created by an order.</p>
+  </div>
+  <a class="button button-primary" routerLink="/stock-movements/new">+ New movement</a>
+</section>
+
+<section class="panel">
+  @if (loading()) {
+    <p class="loading-message">Loading stock movements…</p>
+  } @else if (loadFailed()) {
+    <div class="alert alert-error">
+      <span>Stock movements could not be loaded.</span>
+      <button type="button" class="text-button" (click)="load()">Try again</button>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Date</th><th>Product</th><th>Type</th><th>Quantity</th><th>Reason</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (m of movements(); track m.id) {
+            <tr>
+              <td>{{ m.id }}</td>
+              <td>{{ m.movementDate | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td><a class="subtle-link" [routerLink]="['/products', m.product.id]">{{ m.product.name }}</a></td>
+              <!-- ngClass: green for IN, red for OUT -->
+              <td><span class="status-pill" [ngClass]="m.type === 'IN' ? 'status-in' : 'status-out'">{{ m.type }}</span></td>
+              <td [ngClass]="{ 'qty-in': m.type === 'IN', 'qty-out': m.type === 'OUT' }">{{ m.type === 'IN' ? '+' : '−' }}{{ m.quantity }}</td>
+              <td>{{ m.reason || '—' }}</td>
+              <td class="row-actions">
+                <a class="text-button" [routerLink]="['/stock-movements', m.id, 'edit']">Edit reason</a>
+                <button type="button" class="text-button danger-text" (click)="toDelete.set(m)">Delete</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="empty-message">No stock movements yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+@if (toDelete(); as m) {
+  <app-confirm-dialog
+    title="Delete stock movement"
+    [message]="'Delete movement #' + m.id + ' (' + m.type + ' ' + m.quantity + ' × ' + m.product.name + ')? The stock change will be reverted.'"
+    [busy]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="toDelete.set(null)"
+  />
+}
