@@ -1,0 +1,9 @@
+<div class="toast-stack" aria-live="polite">
+  @for (n of notifications.notifications(); track n.id) {
+    <!-- Attribute directive: ngClass picks the colour from the notification type -->
+    <div class="toast" [ngClass]="'toast-' + n.type" role="status">
+      <span>{{ n.text }}</span>
+      <button type="button" class="toast-close" aria-label="Close" (click)="notifications.dismiss(n.id)">×</button>
+    </div>
+  }
+</div>

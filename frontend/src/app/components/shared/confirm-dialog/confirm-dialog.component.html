@@ -1,0 +1,12 @@
+<div class="dialog-backdrop" (click)="cancelled.emit()">
+  <div class="dialog" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <h2>{{ title }}</h2>
+    <p>{{ message }}</p>
+    <div class="inline-actions dialog-actions">
+      <button type="button" class="button button-quiet" [disabled]="busy" (click)="cancelled.emit()">Cancel</button>
+      <button type="button" class="button button-danger" [disabled]="busy" (click)="confirmed.emit()">
+        {{ busy ? 'Deleting…' : confirmLabel }}
+      </button>
+    </div>
+  </div>
+</div>
