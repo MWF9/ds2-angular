@@ -1,46 +1,46 @@
-<section class="page-heading">
-  <div>
-    <p class="eyebrow">Purchasing</p>
-    <h1>Suppliers</h1>
-    <p class="page-description">Companies that supply the products (many-to-many with products).</p>
+<div class="container mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Suppliers</h4>
+    <button type="button" class="btn btn-primary" (click)="openModal(null)">Add supplier</button>
   </div>
-  <a class="button button-primary" routerLink="/suppliers/new">+ New supplier</a>
-</section>
 
-<section class="panel">
-  @if (loading()) {
-    <p class="loading-message">Loading suppliers…</p>
-  } @else if (loadFailed()) {
-    <div class="alert alert-error">
-      <span>Suppliers could not be loaded.</span>
-      <button type="button" class="text-button" (click)="load()">Try again</button>
-    </div>
-  } @else {
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th><th></th></tr>
-        </thead>
-        <tbody>
-          @for (supplier of suppliers(); track supplier.id) {
+  @let suppliers = (suppliers$ | async) ?? [];
+  <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle bg-white">
+      <thead class="table-light">
+        <tr>
+          <th style="width: 70px">#</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th class="text-center" style="width: 160px">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if ((loading$ | async) && suppliers.length === 0) {
+          <tr><td colspan="5" class="text-center"><span class="spinner-border spinner-border-sm me-2"></span>Loading…</td></tr>
+        } @else {
+          @for (supplier of suppliers; track supplier.id) {
             <tr>
               <td>{{ supplier.id }}</td>
-              <td><strong>{{ supplier.name }}</strong></td>
-              <td><a class="subtle-link" [href]="'mailto:' + supplier.email">{{ supplier.email | lowercase }}</a></td>
+              <td class="fw-semibold">{{ supplier.name }}</td>
+              <td><a [href]="'mailto:' + supplier.email">{{ supplier.email | lowercase }}</a></td>
               <td>{{ supplier.phone || '—' }}</td>
-              <td class="row-actions">
-                <a class="text-button" [routerLink]="['/suppliers', supplier.id, 'edit']">Edit</a>
-                <button type="button" class="text-button danger-text" (click)="toDelete.set(supplier)">Delete</button>
+              <td class="text-center">
+                <button type="button" class="btn btn-sm btn-outline-primary me-1" (click)="openModal(supplier.id!)">Edit</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="toDelete.set(supplier)">Delete</button>
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="empty-message">No suppliers yet.</td></tr>
+            <tr><td colspan="5" class="text-center text-muted">No suppliers found</td></tr>
           }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<app-supplier-form *ngIf="showModal" [id]="selectedId" (saved)="closeModal()" (closed)="closeModal()" />
 
 @if (toDelete(); as supplier) {
   <app-confirm-dialog

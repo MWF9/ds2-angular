@@ -1,11 +1,10 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DoCheck, OnInit, inject, signal } from '@angular/core';
+import { Component, DoCheck, EventEmitter, OnInit, Output, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { finalize, forkJoin } from 'rxjs';
-import { Customer } from '../../model/customer';
-import { OrderRequest } from '../../model/order';
+import { finalize } from 'rxjs';
+import { CustomerOrder, OrderRequest } from '../../model/order';
 import { Product } from '../../model/product';
 import { CustomerService } from '../../service/customer.service';
 import { NotificationService } from '../../service/notification.service';
@@ -15,22 +14,27 @@ import { applyServerErrors } from '../../utils/server-errors';
 import { showError, validationMessage } from '../../utils/validation-messages';
 
 /**
- * /orders/new — builds an OrderRequest { customerId, items: [{ productId, quantity }] }.
- * The item lines are a FormArray: the user can add or remove lines.
- * (The backend has no "edit order" endpoint: after creation only the status can change.)
+ * Modal opened by OrderListComponent. Builds an OrderRequest
+ * { customerId, items: [{ productId, quantity }] } — ids only, as the backend expects.
+ * The lines are a FormArray. The backend has no "edit order": only create here.
  */
 @Component({
   selector: 'app-order-form',
-  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe],
+  imports: [ReactiveFormsModule, CurrencyPipe],
   templateUrl: './order-form.component.html',
 })
 export class OrderFormComponent implements OnInit, DoCheck {
+  @Output() saved = new EventEmitter<CustomerOrder>();
+  @Output() closed = new EventEmitter<void>();
+
   private fb = inject(FormBuilder);
   private orderService = inject(OrderService);
   private customerService = inject(CustomerService);
   private productService = inject(ProductService);
   private notifications = inject(NotificationService);
-  private router = inject(Router);
+
+  customers = toSignal(this.customerService.customers$, { initialValue: [] });
+  products = toSignal(this.productService.products$, { initialValue: [] });
 
   // dto.OrderRequest: customerId @NotNull, items @NotEmpty; dto.OrderItemRequest: quantity @Min(1)
   form = this.fb.group({
@@ -38,9 +42,6 @@ export class OrderFormComponent implements OnInit, DoCheck {
     items: this.fb.array<FormGroup>([], [Validators.required, Validators.minLength(1)]),
   });
 
-  customers = signal<Customer[]>([]);
-  products = signal<Product[]>([]);
-  loading = signal(false);
   saving = signal(false);
   serverError = signal<string | null>(null);
   estimatedTotal = 0;
@@ -53,17 +54,9 @@ export class OrderFormComponent implements OnInit, DoCheck {
   }
 
   ngOnInit(): void {
+    this.customerService.loadAll();
+    this.productService.loadAll();
     this.addItem(); // start with one empty line
-    this.loading.set(true);
-    forkJoin({ customers: this.customerService.getAll(), products: this.productService.getAll() })
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: ({ customers, products }) => {
-          this.customers.set(customers);
-          this.products.set(products);
-        },
-        error: () => this.serverError.set('Customers and products could not be loaded.'),
-      });
   }
 
   /**
@@ -111,9 +104,8 @@ export class OrderFormComponent implements OnInit, DoCheck {
     }
     this.saving.set(true);
     this.serverError.set(null);
-    const v = this.form.getRawValue();
     const request: OrderRequest = {
-      customerId: Number(v.customerId),
+      customerId: Number(this.form.controls.customerId.value),
       items: this.items.controls.map((line) => ({
         productId: Number(line.value.productId),
         quantity: Number(line.value.quantity),
@@ -125,11 +117,16 @@ export class OrderFormComponent implements OnInit, DoCheck {
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (order) => {
+          this.productService.loadAll(); // stock changed
           this.notifications.success(`Order #${order.id} created. Stock updated.`);
-          this.router.navigate(['/orders', order.id]);
+          this.saved.emit(order);
         },
         // 409 "Not enough stock for ..." → alert; the lines stay as typed so the user can fix them
         error: (err: HttpErrorResponse) => this.serverError.set(applyServerErrors(this.form, err)),
       });
+  }
+
+  cancel(): void {
+    this.closed.emit();
   }
 }

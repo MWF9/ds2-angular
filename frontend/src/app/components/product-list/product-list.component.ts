@@ -1,6 +1,7 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { AsyncPipe, NgClass, NgIf } from '@angular/common';
+import { Component, Input, OnChanges, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Observable, Subject, catchError, debounceTime, finalize, of, switchMap, takeUntil } from 'rxjs';
 import { Category } from '../../model/category';
 import { Product } from '../../model/product';
@@ -8,30 +9,42 @@ import { CategoryService } from '../../service/category.service';
 import { NotificationService } from '../../service/notification.service';
 import { ProductService } from '../../service/product.service';
 import { ProductCardComponent } from '../product-card/product-card.component';
+import { ProductFormComponent } from '../product-form/product-form.component';
 import { ConfirmDialogComponent } from '../shared/confirm-dialog/confirm-dialog.component';
 
 type ProductView = 'all' | 'search' | 'filter' | 'low-stock';
 
-/** Parent of ProductCardComponent: passes each product with [product], listens to (selected)/(edited)/(deleted). */
+/**
+ * Parent of two children:
+ *  - ProductCardComponent: [product] in, (selected)/(edited)/(deleted) out.
+ *  - ProductFormComponent (modal): [id] in, (saved)/(closed) out.
+ */
 @Component({
   selector: 'app-product-list',
-  imports: [FormsModule, RouterLink, ProductCardComponent, ConfirmDialogComponent],
+  imports: [AsyncPipe, NgClass, NgIf, FormsModule, ProductCardComponent, ProductFormComponent, ConfirmDialogComponent],
   templateUrl: './product-list.component.html',
 })
-export class ProductListComponent implements OnInit, OnDestroy {
+export class ProductListComponent implements OnInit, OnChanges, OnDestroy {
+  @Input() id?: string; // /products/:id/edit
+  @Input() formMode?: 'new' | 'edit';
+
   private productService = inject(ProductService);
   private categoryService = inject(CategoryService);
   private notifications = inject(NotificationService);
   private router = inject(Router);
 
-  products = signal<Product[]>([]);
-  categories = signal<Category[]>([]);
-  loading = signal(false);
+  products$ = this.productService.products$; // full list (view 'all')
+  categories$ = this.categoryService.categories$;
+  results = signal<Product[] | null>(null); // search / filter / low-stock results (null = full list)
+  searching = signal(false);
   view = signal<ProductView>('all');
+
+  showModal = false;
+  selectedId: number | null = null;
   toDelete = signal<Product | null>(null);
   deleting = signal(false);
 
-  // Two-way binding [(ngModel)] targets (plain fields, updated by the inputs)
+  // Two-way binding [(ngModel)] targets
   searchTerm = '';
   categoryId: number | null = null;
   minPrice: number | null = null;
@@ -41,29 +54,42 @@ export class ProductListComponent implements OnInit, OnDestroy {
   private searchTerms = new Subject<string>();
   /** Emits once in ngOnDestroy to stop the search subscription. */
   private destroy$ = new Subject<void>();
+  /** Last search/filter request, re-run after a save or a delete. */
+  private lastQuery: (() => Observable<Product[]>) | null = null;
 
   /** ngOnInit: load products + categories and start listening to the search box. */
   ngOnInit(): void {
-    this.loadAll();
-    this.categoryService.getAll().subscribe({ next: (data) => this.categories.set(data), error: () => {} });
+    this.productService.loadAll();
+    this.categoryService.loadAll();
 
     this.searchTerms
       .pipe(
         debounceTime(350), // wait until the user stops typing
         switchMap((term) => {
-          this.loading.set(true);
-          const request: Observable<Product[]> = term.trim()
-            ? this.productService.search(term.trim())
-            : this.productService.getAll();
-          this.view.set(term.trim() ? 'search' : 'all');
-          return request.pipe(
+          const name = term.trim();
+          if (!name) {
+            this.showAll();
+            return of(null);
+          }
+          this.searching.set(true);
+          this.view.set('search');
+          this.lastQuery = () => this.productService.search(name);
+          return this.lastQuery().pipe(
             catchError(() => of([] as Product[])), // keep the stream alive after an error
-            finalize(() => this.loading.set(false)),
+            finalize(() => this.searching.set(false)),
           );
         }),
         takeUntil(this.destroy$),
       )
-      .subscribe((products) => this.products.set(products));
+      .subscribe((products) => {
+        if (products) this.results.set(products);
+      });
+  }
+
+  /** ngOnChanges: /products/new or /products/:id/edit opens the form modal over the list. */
+  ngOnChanges(): void {
+    if (this.formMode === 'new') this.openModal(null);
+    if (this.formMode === 'edit' && this.id) this.openModal(Number(this.id));
   }
 
   /**
@@ -79,12 +105,14 @@ export class ProductListComponent implements OnInit, OnDestroy {
     this.searchTerms.next(term);
   }
 
-  loadAll(): void {
-    this.run(this.productService.getAll(), 'all');
+  showAll(): void {
+    this.lastQuery = null;
+    this.results.set(null);
+    this.view.set('all');
   }
 
   showLowStock(): void {
-    this.run(this.productService.getLowStock(), 'low-stock');
+    this.run(() => this.productService.getLowStock(), 'low-stock');
   }
 
   /** GET /api/products/filter — the backend requires a category; prices are optional. */
@@ -93,7 +121,8 @@ export class ProductListComponent implements OnInit, OnDestroy {
       this.notifications.info('Choose a category to filter by price.');
       return;
     }
-    this.run(this.productService.filter(this.categoryId, this.minPrice, this.maxPrice), 'filter');
+    const [categoryId, min, max] = [this.categoryId, this.minPrice, this.maxPrice];
+    this.run(() => this.productService.filter(categoryId, min, max), 'filter');
   }
 
   resetFilters(): void {
@@ -101,16 +130,33 @@ export class ProductListComponent implements OnInit, OnDestroy {
     this.categoryId = null;
     this.minPrice = null;
     this.maxPrice = null;
-    this.loadAll();
+    this.showAll();
   }
 
-  private run(request: Observable<Product[]>, view: ProductView): void {
-    this.loading.set(true);
+  private run(query: () => Observable<Product[]>, view: ProductView): void {
+    this.lastQuery = query;
     this.view.set(view);
-    request.pipe(finalize(() => this.loading.set(false))).subscribe({
-      next: (data) => this.products.set(data),
-      error: () => {},
-    });
+    this.searching.set(true);
+    query()
+      .pipe(finalize(() => this.searching.set(false)))
+      .subscribe({ next: (data) => this.results.set(data), error: () => {} });
+  }
+
+  /** After a save/delete the service reloads products$; also refresh the current search/filter. */
+  private refreshResults(): void {
+    if (this.lastQuery) this.run(this.lastQuery, this.view());
+  }
+
+  // ----- modal (ProductFormComponent) -----
+  openModal(id: number | null): void {
+    this.selectedId = id;
+    this.showModal = true;
+  }
+
+  closeModal(saved = false): void {
+    this.showModal = false;
+    if (saved) this.refreshResults();
+    if (this.formMode) this.router.navigate(['/products']);
   }
 
   // ----- events coming from the child ProductCardComponent (@Output) -----
@@ -119,7 +165,7 @@ export class ProductListComponent implements OnInit, OnDestroy {
   }
 
   onEdited(product: Product): void {
-    this.router.navigate(['/products', product.id, 'edit']);
+    this.openModal(product.id!);
   }
 
   onDeleted(product: Product): void {
@@ -138,8 +184,8 @@ export class ProductListComponent implements OnInit, OnDestroy {
       }))
       .subscribe({
         next: () => {
-          this.products.update((list) => list.filter((p) => p.id !== product.id));
           this.notifications.success(`Product "${product.name}" deleted.`);
+          this.refreshResults();
         },
         error: () => {}, // 409 if the product is used in orders or stock movements → toast, list unchanged
       });

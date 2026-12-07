@@ -1,93 +1,87 @@
-@if (loading()) {
-  <p class="loading-message">Loading product…</p>
-} @else if (product(); as p) {
-  <section class="page-heading">
-    <div>
-      <p class="eyebrow">{{ p.sku | uppercase }} · {{ p.category.name }}</p>
-      <h1>{{ p.name }}</h1>
-    </div>
-    <div class="heading-actions">
-      <a class="button button-quiet" routerLink="/products">← Back</a>
-      <a class="button button-quiet" routerLink="/stock-movements/new" [queryParams]="{ productId: p.id }">+ Stock movement</a>
-      <a class="button button-quiet" [routerLink]="['/products', p.id, 'edit']">Edit</a>
-      <button type="button" class="button button-danger" (click)="confirming.set(true)">Delete</button>
-    </div>
-  </section>
-
-  <section class="panel">
-    <div class="detail-grid">
-      <div class="detail-item"><span>Price</span><strong>{{ p.price | currency: 'TND' }}</strong></div>
-      <div class="detail-item"><span>Stock</span><strong>{{ p.stockQuantity }}</strong></div>
-      <div class="detail-item"><span>Reorder level</span><strong>{{ p.reorderLevel }}</strong></div>
-      <div class="detail-item">
-        <span>Status</span>
-        <strong>
-          <!-- ngClass with an object: the key is applied when its condition is true -->
-          <span class="status-pill" [ngClass]="{ 'status-out': p.stockQuantity <= p.reorderLevel, 'status-in': p.stockQuantity > p.reorderLevel }">
-            {{ p | stockStatus }}
-          </span>
-        </strong>
+<div class="container mt-4">
+  @if (loading() && !product()) {
+    <p class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading product…</p>
+  } @else if (product(); as p) {
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <small class="text-muted">{{ p.sku | uppercase }}</small>
+        <h4 class="mb-0">{{ p.name }} <span class="badge bg-secondary fs-6 align-middle">{{ p.category.name }}</span></h4>
       </div>
-      <div class="detail-item"><span>Category</span><strong>{{ p.category.name }}</strong></div>
-      <div class="detail-item"><span>Stock value</span><strong>{{ p.price * p.stockQuantity | currency: 'TND' }}</strong></div>
-    </div>
-  </section>
-
-  <section class="dashboard-columns">
-    <div class="panel">
-      <div class="panel-heading">
-        <div>
-          <h2>Suppliers</h2>
-          <p>GET /api/suppliers/by-product/{{ p.id }}</p>
-        </div>
+      <div>
+        <a class="btn btn-outline-secondary me-1" routerLink="/products">Back</a>
+        <a class="btn btn-outline-success me-1" routerLink="/stock-movements/new" [queryParams]="{ productId: p.id }">Stock movement</a>
+        <button type="button" class="btn btn-outline-primary me-1" (click)="editing.set(true)">Edit</button>
+        <button type="button" class="btn btn-outline-danger" (click)="confirming.set(true)">Delete</button>
       </div>
-      <div class="compact-list">
-        @for (s of suppliers(); track s.id) {
-          <div class="compact-row">
-            <span class="avatar">{{ s.name.charAt(0) }}</span>
-            <span class="compact-main"><strong>{{ s.name }}</strong><small>{{ s.email }}</small></span>
-            <span class="compact-end"><small>{{ s.phone || '' }}</small></span>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-3"><small class="text-muted d-block">Price</small><strong>{{ p.price | currency: 'TND' }}</strong></div>
+          <div class="col-md-3"><small class="text-muted d-block">Stock</small>{{ p.stockQuantity }}</div>
+          <div class="col-md-3"><small class="text-muted d-block">Reorder level</small>{{ p.reorderLevel }}</div>
+          <div class="col-md-3">
+            <small class="text-muted d-block">Status</small>
+            <!-- ngClass with an object: each class is applied when its condition is true -->
+            <span class="badge" [ngClass]="{ 'bg-danger': p.stockQuantity <= p.reorderLevel, 'bg-success': p.stockQuantity > p.reorderLevel }">
+              {{ p | stockStatus }}
+            </span>
           </div>
-        } @empty {
-          <p class="empty-message">No supplier linked to this product.</p>
-        }
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-heading">
-        <div>
-          <h2>Stock history</h2>
-          <p>GET /api/stock-movements/by-product/{{ p.id }}</p>
+          <div class="col-md-3"><small class="text-muted d-block">Stock value</small>{{ p.price * p.stockQuantity | currency: 'TND' }}</div>
         </div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Date</th><th>Type</th><th>Qty</th><th>Reason</th></tr></thead>
-          <tbody>
-            @for (m of movements(); track m.id) {
-              <tr>
-                <td>{{ m.movementDate | date: 'dd/MM/yyyy HH:mm' }}</td>
-                <td><span class="status-pill" [ngClass]="m.type === 'IN' ? 'status-in' : 'status-out'">{{ m.type }}</span></td>
-                <td>{{ m.type === 'IN' ? '+' : '−' }}{{ m.quantity }}</td>
-                <td>{{ m.reason || '—' }}</td>
-              </tr>
-            } @empty {
-              <tr><td colspan="4" class="empty-message">No stock movement yet.</td></tr>
-            }
-          </tbody>
-        </table>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-5">
+        <h5>Suppliers <small class="text-muted fs-6">/suppliers/by-product/{{ p.id }}</small></h5>
+        <ul class="list-group">
+          @for (s of suppliers(); track s.id) {
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="fw-semibold">{{ s.name }}</span>
+              <small class="text-muted">{{ s.email }}</small>
+            </li>
+          } @empty {
+            <li class="list-group-item text-muted text-center">No supplier linked to this product</li>
+          }
+        </ul>
+      </div>
+
+      <div class="col-lg-7">
+        <h5>Stock history <small class="text-muted fs-6">/stock-movements/by-product/{{ p.id }}</small></h5>
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover align-middle bg-white">
+            <thead class="table-light"><tr><th>Date</th><th>Type</th><th>Qty</th><th>Reason</th></tr></thead>
+            <tbody>
+              @for (m of movements(); track m.id) {
+                <tr>
+                  <td>{{ m.movementDate | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td><span class="badge" [ngClass]="m.type === 'IN' ? 'bg-success' : 'bg-danger'">{{ m.type }}</span></td>
+                  <td>{{ m.type === 'IN' ? '+' : '−' }}{{ m.quantity }}</td>
+                  <td>{{ m.reason || '—' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="text-center text-muted">No stock movements found</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
-  </section>
 
-  @if (confirming()) {
-    <app-confirm-dialog
-      title="Delete product"
-      [message]="'Delete ' + p.name + '? A product used in orders or stock movements cannot be deleted.'"
-      [busy]="deleting()"
-      (confirmed)="delete()"
-      (cancelled)="confirming.set(false)"
-    />
+    @if (editing()) {
+      <app-product-form [id]="p.id!" (saved)="onSaved()" (closed)="editing.set(false)" />
+    }
+
+    @if (confirming()) {
+      <app-confirm-dialog
+        title="Delete product"
+        [message]="'Delete ' + p.name + '? A product used in orders or stock movements cannot be deleted.'"
+        [busy]="deleting()"
+        (confirmed)="delete()"
+        (cancelled)="confirming.set(false)"
+      />
+    }
   }
-}
+</div>

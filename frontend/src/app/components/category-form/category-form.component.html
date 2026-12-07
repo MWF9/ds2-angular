@@ -1,42 +1,45 @@
-<section class="page-heading">
-  <div>
-    <p class="eyebrow">Categories</p>
-    <h1>{{ isEdit ? 'Edit category' : 'New category' }}</h1>
+<div class="modal fade show d-block" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">{{ id !== null ? 'Edit category' : 'Add category' }}</h5>
+        <button type="button" class="btn-close" (click)="cancel()"></button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <div class="modal-body">
+          @if (loading()) {
+            <p class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading…</p>
+          }
+          @if (serverError()) {
+            <div class="alert alert-danger" role="alert">{{ serverError() }}</div>
+          }
+
+          <div class="mb-3">
+            <label class="form-label" for="name">Name <span class="text-danger">*</span></label>
+            <input id="name" type="text" class="form-control" formControlName="name" [class.is-invalid]="showError('name')" />
+            <div class="invalid-feedback">{{ message('name', 'Name') }}</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="description">Description</label>
+            <textarea id="description" rows="3" class="form-control" formControlName="description" [class.is-invalid]="showError('description')"></textarea>
+            <div class="invalid-feedback">{{ message('description', 'Description') }}</div>
+            <div class="form-text">{{ form.controls.description.value.length }}/255</div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="form.invalid || saving() || loading()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-1"></span>
+            }
+            Save
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
-</section>
-
-@if (loading()) {
-  <p class="loading-message">Loading category…</p>
-} @else {
-  <form class="panel form-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
-    @if (serverError()) {
-      <div class="alert alert-error" role="alert">{{ serverError() }}</div>
-    }
-
-    <div class="form-grid">
-      <div class="field field-wide">
-        <label for="name">Name <span class="required-mark">*</span></label>
-        <input id="name" type="text" formControlName="name" [class.invalid]="showError('name')" />
-        @if (showError('name')) {
-          <span class="field-error">{{ message('name', 'Name') }}</span>
-        }
-      </div>
-
-      <div class="field field-wide">
-        <label for="description">Description</label>
-        <textarea id="description" rows="3" formControlName="description" [class.invalid]="showError('description')"></textarea>
-        <small class="field-hint">{{ form.controls.description.value.length }}/255</small>
-        @if (showError('description')) {
-          <span class="field-error">{{ message('description', 'Description') }}</span>
-        }
-      </div>
-    </div>
-
-    <div class="form-actions">
-      <a class="button button-quiet" routerLink="/categories">Cancel</a>
-      <button type="submit" class="button button-primary" [disabled]="form.invalid || saving()">
-        {{ saving() ? 'Saving…' : isEdit ? 'Update' : 'Create' }}
-      </button>
-    </div>
-  </form>
-}
+</div>
+<div class="modal-backdrop fade show"></div>

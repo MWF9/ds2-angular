@@ -1,88 +1,79 @@
-<section class="page-heading">
-  <div>
-    <p class="eyebrow">Orders</p>
-    <h1>New order</h1>
-    <p class="page-description">The stock of each product decreases when the order is saved.</p>
-  </div>
-</section>
+<div class="modal fade show d-block" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-xl" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">New order</h5>
+        <button type="button" class="btn-close" (click)="cancel()"></button>
+      </div>
 
-@if (loading()) {
-  <p class="loading-message">Loading customers and products…</p>
-} @else {
-  <form class="panel form-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
-    @if (serverError()) {
-      <div class="alert alert-error" role="alert">{{ serverError() }}</div>
-    }
-
-    <div class="form-grid">
-      <div class="field field-wide">
-        <label for="customerId">Customer <span class="required-mark">*</span></label>
-        <select id="customerId" formControlName="customerId" [class.invalid]="showError('customerId')">
-          <option [ngValue]="null" disabled>— choose a customer —</option>
-          @for (c of customers(); track c.id) {
-            <option [ngValue]="c.id">{{ c.firstName }} {{ c.lastName }} ({{ c.email }})</option>
+      <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <div class="modal-body">
+          @if (serverError()) {
+            <div class="alert alert-danger" role="alert">{{ serverError() }}</div>
           }
-        </select>
-        @if (showError('customerId')) {
-          <span class="field-error">{{ message('customerId', 'Customer') }}</span>
-        }
-      </div>
-    </div>
 
-    <div class="order-items-section" formArrayName="items">
-      <div class="panel-heading">
-        <div>
-          <h2>Items</h2>
-          <p>At least one line. Unit price = current product price.</p>
-        </div>
-        <button type="button" class="button button-quiet" (click)="addItem()">+ Add line</button>
-      </div>
-
-      @for (line of items.controls; track line; let i = $index) {
-        <div class="order-line-row" [formGroupName]="i">
-          <div class="field">
-            <label [for]="'product-' + i">Product <span class="required-mark">*</span></label>
-            <select [id]="'product-' + i" formControlName="productId" [class.invalid]="showError('items.' + i + '.productId')">
-              <option [ngValue]="null" disabled>— choose a product —</option>
-              @for (p of products(); track p.id) {
-                <option [ngValue]="p.id" [disabled]="p.stockQuantity === 0">
-                  {{ p.name }} — {{ p.price | currency: 'TND' }} ({{ p.stockQuantity }} in stock)
-                </option>
+          <div class="mb-3">
+            <label class="form-label" for="customerId">Customer <span class="text-danger">*</span></label>
+            <select id="customerId" class="form-select" formControlName="customerId" [class.is-invalid]="showError('customerId')">
+              <option [ngValue]="null">-- Select customer --</option>
+              @for (c of customers(); track c.id) {
+                <option [ngValue]="c.id">{{ c.firstName }} {{ c.lastName }} ({{ c.email }})</option>
               }
             </select>
-            @if (showError('items.' + i + '.productId')) {
-              <span class="field-error">{{ message('items.' + i + '.productId', 'Product') }}</span>
+            <div class="invalid-feedback">{{ message('customerId', 'Customer') }}</div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0">Items <small class="text-muted">(unit price = current product price)</small></h6>
+            <button type="button" class="btn btn-sm btn-outline-primary" (click)="addItem()">Add line</button>
+          </div>
+
+          <div formArrayName="items">
+            @for (line of items.controls; track line; let i = $index) {
+              <div class="row g-2 align-items-start mb-2" [formGroupName]="i">
+                <div class="col-md-6">
+                  <select class="form-select" formControlName="productId" [attr.aria-label]="'Product of line ' + (i + 1)" [class.is-invalid]="showError('items.' + i + '.productId')">
+                    <option [ngValue]="null">-- Select product --</option>
+                    @for (p of products(); track p.id) {
+                      <option [ngValue]="p.id" [disabled]="p.stockQuantity === 0">
+                        {{ p.name }} — {{ p.price | currency: 'TND' }} ({{ p.stockQuantity }} in stock)
+                      </option>
+                    }
+                  </select>
+                  <div class="invalid-feedback">{{ message('items.' + i + '.productId', 'Product') }}</div>
+                </div>
+                <div class="col-md-2">
+                  <input type="number" min="1" step="1" class="form-control" formControlName="quantity" [attr.aria-label]="'Quantity of line ' + (i + 1)" [class.is-invalid]="showError('items.' + i + '.quantity')" />
+                  <div class="invalid-feedback">{{ message('items.' + i + '.quantity', 'Quantity') }}</div>
+                  @if (exceedsStock(line)) {
+                    <div class="form-text text-warning">Only {{ productOf(line)?.stockQuantity }} in stock — the API will refuse it.</div>
+                  }
+                </div>
+                <div class="col-md-2 pt-2 text-end fw-semibold">{{ lineTotal(line) | currency: 'TND' }}</div>
+                <div class="col-md-2 text-end">
+                  <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="items.length === 1" (click)="removeItem(i)">Remove</button>
+                </div>
+              </div>
             }
           </div>
 
-          <div class="field">
-            <label [for]="'quantity-' + i">Quantity <span class="required-mark">*</span></label>
-            <input [id]="'quantity-' + i" type="number" min="1" step="1" formControlName="quantity" [class.invalid]="showError('items.' + i + '.quantity')" />
-            @if (showError('items.' + i + '.quantity')) {
-              <span class="field-error">{{ message('items.' + i + '.quantity', 'Quantity') }}</span>
-            } @else if (exceedsStock(line)) {
-              <span class="field-warning">Only {{ productOf(line)?.stockQuantity }} in stock — the API will refuse this order.</span>
-            }
-          </div>
-
-          <div class="order-line-actions">
-            <span class="line-subtotal">{{ lineTotal(line) | currency: 'TND' }}</span>
-            <button type="button" class="text-button danger-text" [disabled]="items.length === 1" (click)="removeItem(i)">Remove</button>
+          <div class="d-flex justify-content-between bg-light rounded p-3 mt-3">
+            <span>Estimated total</span>
+            <strong>{{ estimatedTotal | currency: 'TND' }}</strong>
           </div>
         </div>
-      }
-    </div>
 
-    <div class="order-total-bar">
-      <span>Estimated total</span>
-      <strong>{{ estimatedTotal | currency: 'TND' }}</strong>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="form.invalid || saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-1"></span>
+            }
+            Create order
+          </button>
+        </div>
+      </form>
     </div>
-
-    <div class="form-actions">
-      <a class="button button-quiet" routerLink="/orders">Cancel</a>
-      <button type="submit" class="button button-primary" [disabled]="form.invalid || saving()">
-        {{ saving() ? 'Saving…' : 'Create order' }}
-      </button>
-    </div>
-  </form>
-}
+  </div>
+</div>
+<div class="modal-backdrop fade show"></div>

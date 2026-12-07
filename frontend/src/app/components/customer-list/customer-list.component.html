@@ -1,47 +1,53 @@
-<section class="page-heading">
-  <div>
-    <p class="eyebrow">Sales</p>
-    <h1>Customers</h1>
-    <p class="page-description">People who place orders. Open a customer to see their order history.</p>
+<div class="container mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Customers</h4>
+    <button type="button" class="btn btn-primary" (click)="openModal(null)">Add customer</button>
   </div>
-  <a class="button button-primary" routerLink="/customers/new">+ New customer</a>
-</section>
 
-<section class="panel">
-  @if (loading()) {
-    <p class="loading-message">Loading customers…</p>
-  } @else if (loadFailed()) {
-    <div class="alert alert-error">
-      <span>Customers could not be loaded.</span>
-      <button type="button" class="text-button" (click)="load()">Try again</button>
-    </div>
-  } @else {
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>Name</th><th>Email</th><th>Phone</th><th>City</th><th></th></tr>
-        </thead>
-        <tbody>
-          @for (customer of customers(); track customer.id) {
+  @let customers = (customers$ | async) ?? [];
+  <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle bg-white">
+      <thead class="table-light">
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>City</th>
+          <th class="text-center" style="width: 200px">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if ((loading$ | async) && customers.length === 0) {
+          <tr><td colspan="5" class="text-center"><span class="spinner-border spinner-border-sm me-2"></span>Loading…</td></tr>
+        } @else {
+          @for (customer of customers; track customer.id) {
             <tr class="clickable-row" (click)="router.navigate(['/customers', customer.id])">
-              <td><strong>{{ customer.firstName + ' ' + customer.lastName | titlecase }}</strong></td>
+              <td class="fw-semibold">{{ customer.firstName + ' ' + customer.lastName | titlecase }}</td>
               <td>{{ customer.email }}</td>
               <td>{{ customer.phone || '—' }}</td>
-              <td>{{ customer.city || '—' }}</td>
-              <td class="row-actions" (click)="$event.stopPropagation()">
-                <a class="text-button" [routerLink]="['/customers', customer.id]">View</a>
-                <a class="text-button" [routerLink]="['/customers', customer.id, 'edit']">Edit</a>
-                <button type="button" class="text-button danger-text" (click)="toDelete.set(customer)">Delete</button>
+              <td>
+                @if (customer.city) {
+                  <span class="badge bg-secondary">{{ customer.city }}</span>
+                } @else {
+                  —
+                }
+              </td>
+              <td class="text-center" (click)="$event.stopPropagation()">
+                <a class="btn btn-sm btn-outline-secondary me-1" [routerLink]="['/customers', customer.id]">View</a>
+                <button type="button" class="btn btn-sm btn-outline-primary me-1" (click)="openModal(customer.id!)">Edit</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="toDelete.set(customer)">Delete</button>
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="empty-message">No customers yet.</td></tr>
+            <tr><td colspan="5" class="text-center text-muted">No customers found</td></tr>
           }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<app-customer-form *ngIf="showModal" [id]="selectedId" (saved)="closeModal()" (closed)="closeModal()" />
 
 @if (toDelete(); as customer) {
   <app-confirm-dialog

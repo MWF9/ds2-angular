@@ -1,12 +1,24 @@
-<div class="dialog-backdrop" (click)="cancelled.emit()">
-  <div class="dialog" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
-    <h2>{{ title }}</h2>
-    <p>{{ message }}</p>
-    <div class="inline-actions dialog-actions">
-      <button type="button" class="button button-quiet" [disabled]="busy" (click)="cancelled.emit()">Cancel</button>
-      <button type="button" class="button button-danger" [disabled]="busy" (click)="confirmed.emit()">
-        {{ busy ? 'Deleting…' : confirmLabel }}
-      </button>
+<!-- Bootstrap modal markup, shown by the parent with @if (instead of the browser's confirm()) -->
+<div class="modal fade show d-block" tabindex="-1" role="alertdialog" aria-modal="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">{{ title }}</h5>
+        <button type="button" class="btn-close" [disabled]="busy" (click)="cancelled.emit()"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">{{ message }}</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" [disabled]="busy" (click)="cancelled.emit()">Cancel</button>
+        <button type="button" class="btn btn-danger" [disabled]="busy" (click)="confirmed.emit()">
+          @if (busy) {
+            <span class="spinner-border spinner-border-sm me-1"></span>
+          }
+          {{ confirmLabel }}
+        </button>
+      </div>
     </div>
   </div>
 </div>
+<div class="modal-backdrop fade show"></div>

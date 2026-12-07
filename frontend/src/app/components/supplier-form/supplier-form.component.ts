@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, Input, OnInit, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { Supplier } from '../../model/supplier';
 import { NotificationService } from '../../service/notification.service';
@@ -9,18 +8,19 @@ import { SupplierService } from '../../service/supplier.service';
 import { applyServerErrors } from '../../utils/server-errors';
 import { showError, validationMessage } from '../../utils/validation-messages';
 
-/** Add (/suppliers/new) and edit (/suppliers/:id/edit) with the same component. */
+/** Modal form (child of SupplierListComponent): @Input id, @Output saved / closed. */
 @Component({
   selector: 'app-supplier-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule],
   templateUrl: './supplier-form.component.html',
 })
-export class SupplierFormComponent implements OnInit {
-  @Input() id?: string;
+export class SupplierFormComponent implements OnChanges {
+  @Input() id: number | null = null;
+  @Output() saved = new EventEmitter<Supplier>();
+  @Output() closed = new EventEmitter<void>();
 
   private supplierService = inject(SupplierService);
   private notifications = inject(NotificationService);
-  private router = inject(Router);
 
   // Backend: name @NotBlank @Size(max=150), email @NotBlank @Email, phone @Size(max=30)
   form = inject(FormBuilder).nonNullable.group({
@@ -36,19 +36,21 @@ export class SupplierFormComponent implements OnInit {
   showError = (field: string) => showError(this.form.get(field));
   message = (field: string, label: string) => validationMessage(this.form.get(field), label);
 
-  get isEdit(): boolean {
-    return !!this.id;
-  }
-
-  ngOnInit(): void {
-    if (!this.id) return;
+  /** ngOnChanges: the same form instance must react when the parent passes a different item. */
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['id']) return;
+    this.serverError.set(null);
+    if (this.id === null) {
+      this.form.reset();
+      return;
+    }
     this.loading.set(true);
     this.supplierService
-      .getById(Number(this.id))
+      .getById(this.id)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (s) => this.form.patchValue({ name: s.name, email: s.email, phone: s.phone ?? '' }),
-        error: () => this.router.navigate(['/suppliers']),
+        error: () => this.closed.emit(), // 404 → message + close
       });
   }
 
@@ -61,16 +63,18 @@ export class SupplierFormComponent implements OnInit {
     this.serverError.set(null);
     const v = this.form.getRawValue();
     const supplier: Supplier = { name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim() || null };
-    const request = this.isEdit
-      ? this.supplierService.update(Number(this.id), supplier)
-      : this.supplierService.create(supplier);
+    const request = this.id !== null ? this.supplierService.update(this.id, supplier) : this.supplierService.create(supplier);
 
     request.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (saved) => {
-        this.notifications.success(`Supplier "${saved.name}" ${this.isEdit ? 'updated' : 'created'}.`);
-        this.router.navigate(['/suppliers']);
+        this.notifications.success(`Supplier "${saved.name}" ${this.id !== null ? 'updated' : 'created'}.`);
+        this.saved.emit(saved);
       },
       error: (err: HttpErrorResponse) => this.serverError.set(applyServerErrors(this.form, err)),
     });
+  }
+
+  cancel(): void {
+    this.closed.emit();
   }
 }

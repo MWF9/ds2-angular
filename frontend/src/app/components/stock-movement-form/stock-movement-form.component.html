@@ -1,77 +1,86 @@
-<section class="page-heading">
-  <div>
-    <p class="eyebrow">Stock movements</p>
-    <h1>{{ isEdit ? 'Edit reason' : 'New stock movement' }}</h1>
-    <p class="page-description">
-      {{ isEdit ? 'The backend only allows changing the reason of a movement.' : 'IN adds to the stock, OUT removes from it.' }}
-    </p>
-  </div>
-</section>
+<div class="modal fade show d-block" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">{{ id !== null ? 'Edit reason' : 'Add stock movement' }}</h5>
+        <button type="button" class="btn-close" (click)="cancel()"></button>
+      </div>
 
-@if (loading()) {
-  <p class="loading-message">Loading…</p>
-} @else {
-  <form class="panel form-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
-    @if (serverError()) {
-      <div class="alert alert-error" role="alert">{{ serverError() }}</div>
-    }
+      <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <div class="modal-body">
+          @if (loading()) {
+            <p class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading…</p>
+          }
+          @if (serverError()) {
+            <div class="alert alert-danger" role="alert">{{ serverError() }}</div>
+          }
 
-    @if (isEdit) {
-      @if (movement(); as m) {
-        <div class="detail-grid readonly-summary">
-          <div class="detail-item"><span>Product</span><strong>{{ m.product.name }}</strong></div>
-          <div class="detail-item"><span>Movement</span><strong>{{ m.type }} {{ m.quantity }}</strong></div>
-          <div class="detail-item"><span>Date</span><strong>{{ m.movementDate | date: 'dd/MM/yyyy HH:mm' }}</strong></div>
-        </div>
-      }
-    } @else {
-      <div class="form-grid">
-        <div class="field field-wide">
-          <label for="productId">Product <span class="required-mark">*</span></label>
-          <select id="productId" formControlName="productId" [class.invalid]="showError('productId')">
-            <option [ngValue]="null" disabled>— choose a product —</option>
-            @for (p of products(); track p.id) {
-              <option [ngValue]="p.id">{{ p.name }} ({{ p.stockQuantity }} in stock)</option>
+          @if (id !== null) {
+            @if (movement(); as m) {
+              <div class="alert alert-light border small">
+                <strong>{{ m.product.name }}</strong> ·
+                <span class="badge" [class.bg-success]="m.type === 'IN'" [class.bg-danger]="m.type === 'OUT'">{{ m.type }}</span>
+                {{ m.quantity }} · {{ m.movementDate | date: 'dd/MM/yyyy HH:mm' }}
+                <div class="text-muted mt-1">The backend only allows changing the reason of a movement.</div>
+              </div>
             }
-          </select>
-          @if (showError('productId')) {
-            <span class="field-error">{{ message('productId', 'Product') }}</span>
+          } @else {
+            <div class="mb-3">
+              <label class="form-label" for="productId">Product <span class="text-danger">*</span></label>
+              <select id="productId" class="form-select" formControlName="productId" [class.is-invalid]="showError('productId')">
+                <option [ngValue]="null">-- Select product --</option>
+                @for (p of products(); track p.id) {
+                  <option [ngValue]="p.id">{{ p.name }} ({{ p.stockQuantity }} in stock)</option>
+                }
+              </select>
+              <div class="invalid-feedback">{{ message('productId', 'Product') }}</div>
+            </div>
+
+            <div class="mb-3">
+              <span class="form-label d-block">Type <span class="text-danger">*</span></span>
+              <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" id="typeIn" formControlName="type" value="IN" />
+                <label class="form-check-label" for="typeIn">IN — stock entry</label>
+              </div>
+              <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" id="typeOut" formControlName="type" value="OUT" />
+                <label class="form-check-label" for="typeOut">OUT — stock exit</label>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label" for="quantity">Quantity <span class="text-danger">*</span></label>
+              <input id="quantity" type="number" min="1" step="1" class="form-control" formControlName="quantity" [class.is-invalid]="showError('quantity')" />
+              <div class="invalid-feedback">{{ message('quantity', 'Quantity') }}</div>
+              @if (exceedsStock()) {
+                <div class="form-text text-warning">Only {{ selectedProduct()?.stockQuantity }} in stock — the API will refuse this exit.</div>
+              }
+            </div>
           }
+
+          <div class="mb-3">
+            <label class="form-label" for="reason">
+              Reason
+              @if (id !== null) {
+                <span class="text-danger">*</span>
+              }
+            </label>
+            <input id="reason" type="text" class="form-control" formControlName="reason" placeholder="Delivery from supplier, inventory correction…" [class.is-invalid]="showError('reason')" />
+            <div class="invalid-feedback">{{ message('reason', 'Reason') }}</div>
+          </div>
         </div>
 
-        <fieldset class="field radio-group">
-          <legend>Type <span class="required-mark">*</span></legend>
-          <label class="checkbox-inline"><input type="radio" formControlName="type" value="IN" /> IN — stock entry</label>
-          <label class="checkbox-inline"><input type="radio" formControlName="type" value="OUT" /> OUT — stock exit</label>
-        </fieldset>
-
-        <div class="field">
-          <label for="quantity">Quantity <span class="required-mark">*</span></label>
-          <input id="quantity" type="number" min="1" step="1" formControlName="quantity" [class.invalid]="showError('quantity')" />
-          @if (showError('quantity')) {
-            <span class="field-error">{{ message('quantity', 'Quantity') }}</span>
-          } @else if (form.controls.type.value === 'OUT' && selectedProduct() && (form.controls.quantity.value ?? 0) > selectedProduct()!.stockQuantity) {
-            <span class="field-warning">Only {{ selectedProduct()!.stockQuantity }} in stock — the API will refuse this exit.</span>
-          }
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="cancel()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="form.invalid || saving() || loading()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-1"></span>
+            }
+            Save
+          </button>
         </div>
-      </div>
-    }
-
-    <div class="form-grid form-grid-spaced">
-      <div class="field field-wide">
-        <label for="reason">Reason @if (isEdit) { <span class="required-mark">*</span> }</label>
-        <input id="reason" type="text" formControlName="reason" placeholder="Delivery from supplier, inventory correction…" [class.invalid]="showError('reason')" />
-        @if (showError('reason')) {
-          <span class="field-error">{{ message('reason', 'Reason') }}</span>
-        }
-      </div>
+      </form>
     </div>
-
-    <div class="form-actions">
-      <a class="button button-quiet" routerLink="/stock-movements">Cancel</a>
-      <button type="submit" class="button button-primary" [disabled]="form.invalid || saving()">
-        {{ saving() ? 'Saving…' : isEdit ? 'Update reason' : 'Record movement' }}
-      </button>
-    </div>
-  </form>
-}
+  </div>
+</div>
+<div class="modal-backdrop fade show"></div>

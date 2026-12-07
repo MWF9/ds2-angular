@@ -1,27 +1,28 @@
-<!-- ngClass: the whole card gets a red border when the product must be reordered -->
-<article class="product-card" [ngClass]="{ 'product-card-low': isLow }">
-  <div class="product-card-top">
-    <span class="sku">{{ product.sku | uppercase }}</span>
-    <span class="status-pill" [ngClass]="isLow ? 'status-out' : 'status-in'">{{ product | stockStatus }}</span>
-  </div>
+<!-- ngClass: red border when the product must be reordered -->
+<div class="card h-100 shadow-sm" [ngClass]="{ 'border-danger': isLow }">
+  <div class="card-body d-flex flex-column">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <small class="text-muted fw-semibold">{{ product.sku | uppercase }}</small>
+      <span class="badge" [ngClass]="isLow ? 'bg-danger' : 'bg-success'">{{ product | stockStatus }}</span>
+    </div>
+    <h5 class="card-title mb-1">{{ product.name }}</h5>
+    <div class="mb-2"><span class="badge bg-secondary">{{ product.category.name }}</span></div>
+    <p class="fs-5 fw-bold mb-2">{{ product.price | currency: 'TND' }}</p>
 
-  <h3>{{ product.name }}</h3>
-  <p class="product-card-category">{{ product.category.name }}</p>
-  <p class="product-card-price">{{ product.price | currency: 'TND' }}</p>
+    <div class="d-flex justify-content-between small text-muted mb-1">
+      <span>Stock: <strong class="text-body">{{ product.stockQuantity }}</strong></span>
+      <span>Reorder at {{ product.reorderLevel }}</span>
+    </div>
+    <div class="progress stock-progress mb-3">
+      <!-- Property binding on a style -->
+      <div class="progress-bar" [ngClass]="isLow ? 'bg-danger' : 'bg-success'" [style.width.%]="stockPercent"></div>
+    </div>
 
-  <div class="stock-meter-label">
-    <span>Stock: <strong>{{ product.stockQuantity }}</strong></span>
-    <span>Reorder at {{ product.reorderLevel }}</span>
+    <div class="mt-auto text-end">
+      <!-- Event binding: the child only emits, the parent decides what to do -->
+      <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="selected.emit(product)">View</button>
+      <button type="button" class="btn btn-sm btn-outline-primary me-1" (click)="edited.emit(product)">Edit</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" (click)="deleted.emit(product)">Delete</button>
+    </div>
   </div>
-  <div class="stock-meter-track">
-    <!-- Property binding on a style + class binding -->
-    <div class="stock-meter-fill" [style.width.%]="stockPercent" [class.fill-low]="isLow" [class.fill-ok]="!isLow"></div>
-  </div>
-
-  <div class="inline-actions product-card-actions">
-    <!-- Event binding: the child only emits, the parent decides -->
-    <button type="button" class="text-button" (click)="selected.emit(product)">View</button>
-    <button type="button" class="text-button" (click)="edited.emit(product)">Edit</button>
-    <button type="button" class="text-button danger-text" (click)="deleted.emit(product)">Delete</button>
-  </div>
-</article>
+</div>

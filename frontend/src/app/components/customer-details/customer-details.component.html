@@ -1,65 +1,68 @@
-@if (loading()) {
-  <p class="loading-message">Loading customer…</p>
-} @else if (customer(); as c) {
-  <section class="page-heading">
-    <div>
-      <p class="eyebrow">Customer #{{ c.id }}</p>
-      <h1>{{ c.firstName + ' ' + c.lastName | titlecase }}</h1>
-    </div>
-    <div class="heading-actions">
-      <a class="button button-quiet" routerLink="/customers">← Back</a>
-      <a class="button button-quiet" [routerLink]="['/customers', c.id, 'edit']">Edit</a>
-      <button type="button" class="button button-danger" (click)="confirming.set(true)">Delete</button>
-    </div>
-  </section>
-
-  <section class="panel">
-    <div class="detail-grid">
-      <div class="detail-item"><span>Email</span><strong>{{ c.email }}</strong></div>
-      <div class="detail-item"><span>Phone</span><strong>{{ c.phone || '—' }}</strong></div>
-      <div class="detail-item"><span>City</span><strong>{{ c.city || '—' }}</strong></div>
-      <div class="detail-item"><span>Orders</span><strong>{{ orders().length }}</strong></div>
-      <div class="detail-item"><span>Total spent (excluding cancelled)</span><strong>{{ totalSpent() | currency: 'TND' }}</strong></div>
-    </div>
-  </section>
-
-  <section class="panel">
-    <div class="panel-heading">
+<div class="container mt-4">
+  @if (loading() && !customer()) {
+    <p class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading customer…</p>
+  } @else if (customer(); as c) {
+    <div class="d-flex justify-content-between align-items-center mb-3">
       <div>
-        <h2>Orders</h2>
-        <p>GET /api/customers/{{ c.id }}/orders</p>
+        <small class="text-muted">Customer #{{ c.id }}</small>
+        <h4 class="mb-0">{{ c.firstName + ' ' + c.lastName | titlecase }}</h4>
       </div>
-      <a class="subtle-link" routerLink="/orders/new">+ New order</a>
+      <div>
+        <a class="btn btn-outline-secondary me-1" routerLink="/customers">Back</a>
+        <button type="button" class="btn btn-outline-primary me-1" (click)="editing.set(true)">Edit</button>
+        <button type="button" class="btn btn-outline-danger" (click)="confirming.set(true)">Delete</button>
+      </div>
     </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4"><small class="text-muted d-block">Email</small>{{ c.email }}</div>
+          <div class="col-md-4"><small class="text-muted d-block">Phone</small>{{ c.phone || '—' }}</div>
+          <div class="col-md-4"><small class="text-muted d-block">City</small>{{ c.city || '—' }}</div>
+          <div class="col-md-4"><small class="text-muted d-block">Orders</small>{{ orders().length }}</div>
+          <div class="col-md-4"><small class="text-muted d-block">Total spent (excluding cancelled)</small><strong>{{ totalSpent() | currency: 'TND' }}</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h5 class="mb-0">Orders</h5>
+      <a class="btn btn-sm btn-primary" routerLink="/orders/new">New order</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover align-middle bg-white">
+        <thead class="table-light">
           <tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th></tr>
         </thead>
         <tbody>
           @for (order of orders(); track order.id) {
             <tr>
-              <td><a class="subtle-link" [routerLink]="['/orders', order.id]">#{{ order.id }}</a></td>
+              <td><a [routerLink]="['/orders', order.id]">#{{ order.id }}</a></td>
               <td>{{ order.orderDate | date: 'dd/MM/yyyy HH:mm' }}</td>
               <td>{{ order.items.length }}</td>
               <td>{{ order.totalAmount | currency: 'TND' }}</td>
               <td><app-order-status-badge [status]="order.status" /></td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="empty-message">This customer has no orders yet.</td></tr>
+            <tr><td colspan="5" class="text-center text-muted">No orders found</td></tr>
           }
         </tbody>
       </table>
     </div>
-  </section>
 
-  @if (confirming()) {
-    <app-confirm-dialog
-      title="Delete customer"
-      [message]="'Delete ' + c.firstName + ' ' + c.lastName + '? A customer who has orders cannot be deleted.'"
-      [busy]="deleting()"
-      (confirmed)="delete()"
-      (cancelled)="confirming.set(false)"
-    />
+    @if (editing()) {
+      <app-customer-form [id]="c.id!" (saved)="onSaved()" (closed)="editing.set(false)" />
+    }
+
+    @if (confirming()) {
+      <app-confirm-dialog
+        title="Delete customer"
+        [message]="'Delete ' + c.firstName + ' ' + c.lastName + '? A customer who has orders cannot be deleted.'"
+        [busy]="deleting()"
+        (confirmed)="delete()"
+        (cancelled)="confirming.set(false)"
+      />
+    }
   }
-}
+</div>

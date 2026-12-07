@@ -6,17 +6,18 @@ import { Customer } from '../../model/customer';
 import { CustomerOrder } from '../../model/order';
 import { CustomerService } from '../../service/customer.service';
 import { NotificationService } from '../../service/notification.service';
+import { CustomerFormComponent } from '../customer-form/customer-form.component';
 import { OrderStatusBadgeComponent } from '../order-status-badge/order-status-badge.component';
 import { ConfirmDialogComponent } from '../shared/confirm-dialog/confirm-dialog.component';
 
 /** /customers/:id — customer info + their orders (GET /api/customers/{id}/orders). */
 @Component({
   selector: 'app-customer-details',
-  imports: [RouterLink, CurrencyPipe, DatePipe, TitleCasePipe, OrderStatusBadgeComponent, ConfirmDialogComponent],
+  imports: [RouterLink, CurrencyPipe, DatePipe, TitleCasePipe, CustomerFormComponent, OrderStatusBadgeComponent, ConfirmDialogComponent],
   templateUrl: './customer-details.component.html',
 })
 export class CustomerDetailsComponent implements OnInit {
-  @Input({ required: true }) id!: string;
+  @Input({ required: true }) id!: string; // route param :id
 
   private customerService = inject(CustomerService);
   private notifications = inject(NotificationService);
@@ -25,10 +26,15 @@ export class CustomerDetailsComponent implements OnInit {
   customer = signal<Customer | null>(null);
   orders = signal<CustomerOrder[]>([]);
   loading = signal(false);
+  editing = signal(false); // shows the CustomerFormComponent modal
   confirming = signal(false);
   deleting = signal(false);
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
     this.loading.set(true);
     this.customerService
       .getById(Number(this.id))
@@ -44,6 +50,11 @@ export class CustomerDetailsComponent implements OnInit {
         // 404 → "Customer with id X not found" (interceptor) and back to the list
         error: () => this.router.navigate(['/customers']),
       });
+  }
+
+  onSaved(): void {
+    this.editing.set(false);
+    this.load();
   }
 
   totalSpent(): number {

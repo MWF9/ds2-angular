@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AlertComponent } from './components/shared/alert/alert.component';
 
-/** Application shell: sidebar navigation, toast area and the <router-outlet>. */
+/** Application shell: Bootstrap navbar, toast area and the <router-outlet>. */
 @Component({
   selector: 'app-root',
   imports: [RouterLink, RouterLinkActive, RouterOutlet, AlertComponent],
@@ -12,7 +12,13 @@ import { AlertComponent } from './components/shared/alert/alert.component';
 export class App {
   menuOpen = false;
 
-  closeMenu(): void {
-    this.menuOpen = false;
-  }
+  readonly links = [
+    { path: '/dashboard', label: 'Dashboard' },
+    { path: '/categories', label: 'Categories' },
+    { path: '/suppliers', label: 'Suppliers' },
+    { path: '/products', label: 'Products' },
+    { path: '/customers', label: 'Customers' },
+    { path: '/orders', label: 'Orders' },
+    { path: '/stock-movements', label: 'Stock movements' },
+  ];
 }

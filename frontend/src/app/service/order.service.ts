@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { BehaviorSubject, Observable, finalize, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { CustomerOrder, OrderRequest, OrderStatus, StatusUpdateRequest } from '../model/order';
 import { CustomerSpending, ProductSales } from '../model/stats';
@@ -13,6 +13,19 @@ import { CustomerSpending, ProductSales } from '../model/stats';
 export class OrderService {
   private http = inject(HttpClient);
   private url = `${environment.apiUrl}/orders`;
+
+  private ordersSubject = new BehaviorSubject<CustomerOrder[]>([]);
+  orders$ = this.ordersSubject.asObservable();
+  private loadingSubject = new BehaviorSubject<boolean>(false);
+  loading$ = this.loadingSubject.asObservable();
+
+  loadAll(): void {
+    this.loadingSubject.next(true);
+    this.http
+      .get<CustomerOrder[]>(this.url)
+      .pipe(finalize(() => this.loadingSubject.next(false)))
+      .subscribe({ next: (orders) => this.ordersSubject.next(orders), error: () => {} });
+  }
 
   getAll(): Observable<CustomerOrder[]> {
     return this.http.get<CustomerOrder[]>(this.url);
@@ -30,29 +43,27 @@ export class OrderService {
 
   /** GET /api/orders/stats/top-customers?limit= */
   topCustomers(limit = 5): Observable<CustomerSpending[]> {
-    const params = new HttpParams().set('limit', limit);
-    return this.http.get<CustomerSpending[]>(`${this.url}/stats/top-customers`, { params });
+    return this.http.get<CustomerSpending[]>(`${this.url}/stats/top-customers`, { params: new HttpParams().set('limit', limit) });
   }
 
   /** GET /api/orders/stats/best-sellers?limit= */
   bestSellers(limit = 5): Observable<ProductSales[]> {
-    const params = new HttpParams().set('limit', limit);
-    return this.http.get<ProductSales[]>(`${this.url}/stats/best-sellers`, { params });
+    return this.http.get<ProductSales[]>(`${this.url}/stats/best-sellers`, { params: new HttpParams().set('limit', limit) });
   }
 
   /** POST /api/orders — decreases stock; 409 if a product does not have enough stock */
   create(request: OrderRequest): Observable<CustomerOrder> {
-    return this.http.post<CustomerOrder>(this.url, request);
+    return this.http.post<CustomerOrder>(this.url, request).pipe(tap(() => this.loadAll()));
   }
 
   /** PUT /api/orders/{id}/status — 409 if the order is already DELIVERED or CANCELLED */
   updateStatus(id: number, status: OrderStatus): Observable<CustomerOrder> {
     const body: StatusUpdateRequest = { status };
-    return this.http.put<CustomerOrder>(`${this.url}/${id}/status`, body);
+    return this.http.put<CustomerOrder>(`${this.url}/${id}/status`, body).pipe(tap(() => this.loadAll()));
   }
 
   /** DELETE /api/orders/{id} — restores the stock of an active order */
   delete(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.url}/${id}`);
+    return this.http.delete<void>(`${this.url}/${id}`).pipe(tap(() => this.loadAll()));
   }
 }

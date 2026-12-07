@@ -1,73 +1,25 @@
-<div class="app-shell">
-  <aside class="sidebar" [class.sidebar-open]="menuOpen">
-    <a class="brand" routerLink="/dashboard" (click)="closeMenu()">
-      <span class="brand-mark">S</span>
-      <span><strong>StockFlow</strong><small>Orders &amp; Stock</small></span>
-    </a>
+<!-- Same navbar as the instructor's sample (Bootstrap navbar-light bg-light) -->
+<nav class="navbar navbar-expand-lg navbar-light bg-light border-bottom px-3">
+  <a class="navbar-brand fw-semibold" routerLink="/dashboard">StockFlow</a>
+  <button class="navbar-toggler" type="button" aria-label="Toggle navigation" (click)="menuOpen = !menuOpen">
+    <span class="navbar-toggler-icon"></span>
+  </button>
 
-    <nav class="side-nav" aria-label="Main navigation">
-      <span class="nav-caption">Workspace</span>
-      <a routerLink="/dashboard" routerLinkActive="nav-active" (click)="closeMenu()">
-        <span class="nav-icon">⌂</span> Overview
-      </a>
+  <div class="collapse navbar-collapse" [class.show]="menuOpen">
+    <ul class="navbar-nav">
+      @for (link of links; track link.path) {
+        <li class="nav-item">
+          <a class="nav-link" [routerLink]="link.path" routerLinkActive="active" (click)="menuOpen = false">{{ link.label }}</a>
+        </li>
+      }
+    </ul>
+    <span class="navbar-text ms-auto small">DS1 API · localhost:8080</span>
+  </div>
+</nav>
 
-      <span class="nav-caption">Manage</span>
-      <a routerLink="/products" routerLinkActive="nav-active" (click)="closeMenu()">
-        <span class="nav-icon">▦</span> Products
-      </a>
-      <a routerLink="/categories" routerLinkActive="nav-active" (click)="closeMenu()">
-        <span class="nav-icon">◈</span> Categories
-      </a>
-      <a routerLink="/suppliers" routerLinkActive="nav-active" (click)="closeMenu()">
-        <span class="nav-icon">⇄</span> Suppliers
-      </a>
-      <a routerLink="/customers" routerLinkActive="nav-active" (click)="closeMenu()">
-        <span class="nav-icon">◎</span> Customers
-      </a>
-      <a routerLink="/orders" routerLinkActive="nav-active" (click)="closeMenu()">
-        <span class="nav-icon">▤</span> Orders
-      </a>
-      <a routerLink="/stock-movements" routerLinkActive="nav-active" (click)="closeMenu()">
-        <span class="nav-icon">⇅</span> Stock Movements
-      </a>
-    </nav>
+<!-- Success / error messages (errors come from the HTTP interceptor) -->
+<app-alert />
 
-    <div class="sidebar-footer">
-      <span class="connection-dot"></span>
-      <span><strong>DS1 API</strong><small>Spring Boot :8080</small></span>
-    </div>
-  </aside>
-
-  @if (menuOpen) {
-    <button
-      class="mobile-backdrop"
-      type="button"
-      aria-label="Close navigation"
-      (click)="closeMenu()"
-    ></button>
-  }
-
-  <!-- Toast messages (success / errors from the HTTP interceptor) -->
-  <app-alert />
-
-  <main class="main-content">
-    <header class="topbar">
-      <button
-        class="menu-toggle"
-        type="button"
-        aria-label="Toggle navigation"
-        (click)="menuOpen = !menuOpen"
-      >
-        ☰
-      </button>
-      <div class="breadcrumb">Order &amp; Stock Management <span>/</span> DS2 Angular</div>
-      <div class="topbar-user">
-        <span class="user-avatar">DS</span>
-        <span><strong>Stock Manager</strong><small>Administrator</small></span>
-      </div>
-    </header>
-    <div class="page-content">
-      <router-outlet />
-    </div>
-  </main>
-</div>
+<main class="pb-5">
+  <router-outlet />
+</main>

@@ -1,45 +1,45 @@
-<section class="page-heading">
-  <div>
-    <p class="eyebrow">Catalogue</p>
-    <h1>Categories</h1>
-    <p class="page-description">Groups used to organise the products.</p>
+<div class="container mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Categories</h4>
+    <button type="button" class="btn btn-primary" (click)="openModal(null)">Add category</button>
   </div>
-  <a class="button button-primary" routerLink="/categories/new">+ New category</a>
-</section>
 
-<section class="panel">
-  @if (loading()) {
-    <p class="loading-message">Loading categories…</p>
-  } @else if (loadFailed()) {
-    <div class="alert alert-error">
-      <span>Categories could not be loaded.</span>
-      <button type="button" class="text-button" (click)="load()">Try again</button>
-    </div>
-  } @else {
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>#</th><th>Name</th><th>Description</th><th></th></tr>
-        </thead>
-        <tbody>
-          @for (category of categories(); track category.id) {
+  @let categories = (categories$ | async) ?? [];
+  <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle bg-white">
+      <thead class="table-light">
+        <tr>
+          <th style="width: 70px">#</th>
+          <th>Name</th>
+          <th>Description</th>
+          <th class="text-center" style="width: 160px">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if ((loading$ | async) && categories.length === 0) {
+          <tr><td colspan="4" class="text-center"><span class="spinner-border spinner-border-sm me-2"></span>Loading…</td></tr>
+        } @else {
+          @for (category of categories; track category.id) {
             <tr>
               <td>{{ category.id }}</td>
-              <td><strong>{{ category.name }}</strong></td>
+              <td class="fw-semibold">{{ category.name }}</td>
               <td>{{ category.description || '—' }}</td>
-              <td class="row-actions">
-                <a class="text-button" [routerLink]="['/categories', category.id, 'edit']">Edit</a>
-                <button type="button" class="text-button danger-text" (click)="toDelete.set(category)">Delete</button>
+              <td class="text-center">
+                <button type="button" class="btn btn-sm btn-outline-primary me-1" (click)="openModal(category.id!)">Edit</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="toDelete.set(category)">Delete</button>
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="4" class="empty-message">No categories yet.</td></tr>
+            <tr><td colspan="4" class="text-center text-muted">No categories found</td></tr>
           }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Parent → child: [id]. Child → parent: (saved) / (closed) with EventEmitter -->
+<app-category-form *ngIf="showModal" [id]="selectedId" (saved)="closeModal()" (closed)="closeModal()" />
 
 @if (toDelete(); as category) {
   <app-confirm-dialog

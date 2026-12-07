@@ -10,12 +10,13 @@ import { ProductService } from '../../service/product.service';
 import { StockMovementService } from '../../service/stock-movement.service';
 import { SupplierService } from '../../service/supplier.service';
 import { StockStatusPipe } from '../../pipes/stock-status.pipe';
+import { ProductFormComponent } from '../product-form/product-form.component';
 import { ConfirmDialogComponent } from '../shared/confirm-dialog/confirm-dialog.component';
 
 /** /products/:id — product info, its suppliers and its stock history. */
 @Component({
   selector: 'app-product-details',
-  imports: [RouterLink, NgClass, CurrencyPipe, DatePipe, UpperCasePipe, StockStatusPipe, ConfirmDialogComponent],
+  imports: [RouterLink, NgClass, CurrencyPipe, DatePipe, UpperCasePipe, StockStatusPipe, ProductFormComponent, ConfirmDialogComponent],
   templateUrl: './product-details.component.html',
 })
 export class ProductDetailsComponent implements OnInit {
@@ -31,10 +32,21 @@ export class ProductDetailsComponent implements OnInit {
   suppliers = signal<Supplier[]>([]);
   movements = signal<StockMovement[]>([]);
   loading = signal(false);
+  editing = signal(false); // shows the ProductFormComponent modal
   confirming = signal(false);
   deleting = signal(false);
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  /** Called by the modal's (saved) output: close it and show the updated product. */
+  onSaved(): void {
+    this.editing.set(false);
+    this.load();
+  }
+
+  load(): void {
     const productId = Number(this.id);
     this.loading.set(true);
     this.productService

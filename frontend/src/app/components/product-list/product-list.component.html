@@ -1,76 +1,80 @@
-<section class="page-heading">
-  <div>
-    <p class="eyebrow">Catalogue</p>
-    <h1>Products</h1>
-    <p class="page-description">Prices, stock levels and reorder thresholds. Red cards need to be reordered.</p>
-  </div>
-  <a class="button button-primary" routerLink="/products/new">+ New product</a>
-</section>
-
-<section class="panel">
-  <div class="inline-filter">
-    <!-- Two-way binding: [(ngModel)] keeps searchTerm and the input in sync;
-         (ngModelChange) is an event binding that pushes the term to the debounced search -->
-    <input
-      type="search"
-      placeholder="Search by name…"
-      [(ngModel)]="searchTerm"
-      (ngModelChange)="onSearchChange($event)"
-      aria-label="Search products by name"
-    />
-    <button type="button" class="button button-quiet" [class.active-filter]="view() === 'low-stock'" (click)="showLowStock()">
-      Low stock only
-    </button>
-    <button type="button" class="button button-quiet" (click)="resetFilters()">Show all</button>
+<div class="container mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Products</h4>
+    <button type="button" class="btn btn-primary" (click)="openModal(null)">Add product</button>
   </div>
 
-  <form class="filter-form" (ngSubmit)="applyFilter()">
-    <label>
-      Category
-      <select name="categoryId" [(ngModel)]="categoryId">
-        <option [ngValue]="null">— choose —</option>
-        @for (c of categories(); track c.id) {
-          <option [ngValue]="c.id">{{ c.name }}</option>
-        }
-      </select>
-    </label>
-    <label>
-      Min price
-      <input type="number" name="minPrice" min="0" step="0.01" [(ngModel)]="minPrice" />
-    </label>
-    <label>
-      Max price
-      <input type="number" name="maxPrice" min="0" step="0.01" [(ngModel)]="maxPrice" />
-    </label>
-    <button type="submit" class="button button-primary">Filter</button>
-  </form>
-</section>
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+          <label class="form-label small mb-1" for="search">Search by name</label>
+          <!-- Two-way binding: [(ngModel)] keeps searchTerm and the input in sync;
+               (ngModelChange) is an event binding that feeds the debounced search -->
+          <input id="search" type="search" class="form-control" placeholder="e.g. laptop" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange($event)" />
+        </div>
+        <div class="col-md-7 text-md-end">
+          <button type="button" class="btn me-1" [ngClass]="view() === 'low-stock' ? 'btn-warning' : 'btn-outline-warning'" (click)="showLowStock()">Low stock only</button>
+          <button type="button" class="btn btn-outline-secondary" (click)="resetFilters()">Show all</button>
+        </div>
+      </div>
 
-@if (loading()) {
-  <p class="loading-message">Loading products…</p>
-} @else {
-  <p class="result-caption">
-    {{ products().length }} product(s)
+      <form class="row g-2 align-items-end mt-1" (ngSubmit)="applyFilter()">
+        <div class="col-md-4">
+          <label class="form-label small mb-1" for="categoryFilter">Category</label>
+          <select id="categoryFilter" class="form-select" name="categoryId" [(ngModel)]="categoryId">
+            <option [ngValue]="null">— choose —</option>
+            @for (c of (categories$ | async) ?? []; track c.id) {
+              <option [ngValue]="c.id">{{ c.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1" for="minPrice">Min price</label>
+          <input id="minPrice" type="number" class="form-control" name="minPrice" min="0" step="0.01" [(ngModel)]="minPrice" />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1" for="maxPrice">Max price</label>
+          <input id="maxPrice" type="number" class="form-control" name="maxPrice" min="0" step="0.01" [(ngModel)]="maxPrice" />
+        </div>
+        <div class="col-md-2 d-grid">
+          <button type="submit" class="btn btn-outline-primary">Filter</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  @let products = results() ?? (products$ | async) ?? [];
+  <p class="text-muted small mb-2">
+    @if (searching()) {
+      <span class="spinner-border spinner-border-sm me-1"></span>
+    }
+    {{ products.length }} product(s)
     @switch (view()) {
       @case ('search') { matching "{{ searchTerm }}" }
       @case ('filter') { in the selected category and price range }
       @case ('low-stock') { to reorder (stock ≤ reorder level) }
     }
   </p>
-  <div class="card-grid">
-    @for (product of products(); track product.id) {
-      <!-- Parent → child with [product]; child → parent with (selected), (edited), (deleted) -->
-      <app-product-card
-        [product]="product"
-        (selected)="onSelected($event)"
-        (edited)="onEdited($event)"
-        (deleted)="onDeleted($event)"
-      />
+
+  <div class="row g-3">
+    @for (product of products; track product.id) {
+      <div class="col-sm-6 col-lg-4 col-xl-3">
+        <!-- Parent → child with [product]; child → parent with (selected), (edited), (deleted) -->
+        <app-product-card
+          [product]="product"
+          (selected)="onSelected($event)"
+          (edited)="onEdited($event)"
+          (deleted)="onDeleted($event)"
+        />
+      </div>
     } @empty {
-      <p class="panel empty-message">No products found.</p>
+      <div class="col-12"><div class="alert alert-light text-center text-muted border">No products found</div></div>
     }
   </div>
-}
+</div>
+
+<app-product-form *ngIf="showModal" [id]="selectedId" (saved)="closeModal(true)" (closed)="closeModal()" />
 
 @if (toDelete(); as product) {
   <app-confirm-dialog

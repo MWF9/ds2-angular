@@ -1,76 +1,82 @@
-@if (loading()) {
-  <p class="loading-message">Loading order…</p>
-} @else if (order(); as o) {
-  <section class="page-heading">
-    <div>
-      <p class="eyebrow">Order #{{ o.id }} · {{ o.orderDate | date: 'dd/MM/yyyy HH:mm' }}</p>
-      <h1>
-        <a class="title-link" [routerLink]="['/customers', o.customer.id]">{{ o.customer.firstName }} {{ o.customer.lastName }}</a>
-        <app-order-status-badge [status]="o.status" />
-      </h1>
-    </div>
-    <div class="heading-actions">
-      <a class="button button-quiet" routerLink="/orders">← Back</a>
-      <button type="button" class="button button-danger" (click)="confirming.set(true)">Delete</button>
-    </div>
-  </section>
-
-  <section class="panel">
-    <div class="panel-heading">
+<div class="container mt-4">
+  @if (loading() && !order()) {
+    <p class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading order…</p>
+  } @else if (order(); as o) {
+    <div class="d-flex justify-content-between align-items-center mb-3">
       <div>
-        <h2>Status</h2>
-        <p>Cancelling an order puts its products back in stock.</p>
+        <small class="text-muted">Order #{{ o.id }} · {{ o.orderDate | date: 'dd/MM/yyyy HH:mm' }}</small>
+        <h4 class="mb-0">
+          <a class="text-decoration-none" [routerLink]="['/customers', o.customer.id]">{{ o.customer.firstName }} {{ o.customer.lastName }}</a>
+          <app-order-status-badge [status]="o.status" />
+        </h4>
+      </div>
+      <div>
+        <a class="btn btn-outline-secondary me-1" routerLink="/orders">Back</a>
+        <button type="button" class="btn btn-outline-danger" (click)="confirming.set(true)">Delete</button>
       </div>
     </div>
-    @if (isFinal(o)) {
-      <p class="empty-message">This order is {{ o.status | orderStatusLabel | lowercase }}: its status can no longer change.</p>
-    } @else {
-      <div class="inline-filter">
-        <select [(ngModel)]="newStatus" [disabled]="updating()" aria-label="New status">
-          @for (s of statuses; track s) {
-            <option [value]="s">{{ s | orderStatusLabel }}</option>
-          }
-        </select>
-        <button type="button" class="button button-primary" [disabled]="updating() || newStatus === o.status" (click)="updateStatus()">
-          {{ updating() ? 'Updating…' : 'Update status' }}
-        </button>
-      </div>
-    }
-  </section>
 
-  <section class="panel">
-    <div class="panel-heading">
-      <div><h2>Items</h2></div>
+    <div class="card mb-4">
+      <div class="card-body">
+        <h6 class="card-title">Status <small class="text-muted">— cancelling an order puts its products back in stock</small></h6>
+        @if (isFinal(o)) {
+          <p class="text-muted mb-0">This order is {{ o.status | orderStatusLabel | lowercase }}: its status can no longer change.</p>
+        } @else {
+          <div class="row g-2">
+            <div class="col-auto">
+              <select class="form-select" [(ngModel)]="newStatus" [disabled]="updating()" aria-label="New status">
+                @for (s of statuses; track s) {
+                  <option [value]="s">{{ s | orderStatusLabel }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-auto">
+              <button type="button" class="btn btn-primary" [disabled]="updating() || newStatus === o.status" (click)="updateStatus()">
+                @if (updating()) {
+                  <span class="spinner-border spinner-border-sm me-1"></span>
+                }
+                Update status
+              </button>
+            </div>
+          </div>
+        }
+      </div>
     </div>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Product</th><th>SKU</th><th>Quantity</th><th>Unit price</th><th class="report-end">Line total</th></tr></thead>
+
+    <h5>Items</h5>
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover align-middle bg-white">
+        <thead class="table-light">
+          <tr><th>Product</th><th>SKU</th><th>Quantity</th><th>Unit price</th><th class="text-end">Line total</th></tr>
+        </thead>
         <tbody>
           @for (item of o.items; track item.id) {
             <tr>
-              <td><a class="subtle-link" [routerLink]="['/products', item.product.id]">{{ item.product.name }}</a></td>
+              <td><a [routerLink]="['/products', item.product.id]">{{ item.product.name }}</a></td>
               <td>{{ item.product.sku | uppercase }}</td>
               <td>{{ item.quantity }}</td>
               <td>{{ item.unitPrice | currency: 'TND' }}</td>
-              <td class="report-end">{{ item.unitPrice * item.quantity | currency: 'TND' }}</td>
+              <td class="text-end">{{ item.unitPrice * item.quantity | currency: 'TND' }}</td>
             </tr>
           }
         </tbody>
+        <tfoot>
+          <tr class="table-light">
+            <th colspan="4">Total</th>
+            <th class="text-end">{{ o.totalAmount | currency: 'TND' }}</th>
+          </tr>
+        </tfoot>
       </table>
     </div>
-    <div class="order-total-bar">
-      <span>Total</span>
-      <strong>{{ o.totalAmount | currency: 'TND' }}</strong>
-    </div>
-  </section>
 
-  @if (confirming()) {
-    <app-confirm-dialog
-      title="Delete order"
-      [message]="'Delete order #' + o.id + '? If it is still active, its products go back to stock.'"
-      [busy]="deleting()"
-      (confirmed)="delete()"
-      (cancelled)="confirming.set(false)"
-    />
+    @if (confirming()) {
+      <app-confirm-dialog
+        title="Delete order"
+        [message]="'Delete order #' + o.id + '? If it is still active, its products go back to stock.'"
+        [busy]="deleting()"
+        (confirmed)="delete()"
+        (cancelled)="confirming.set(false)"
+      />
+    }
   }
-}
+</div>

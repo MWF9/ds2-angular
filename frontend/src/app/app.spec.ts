@@ -14,14 +14,14 @@ describe('App shell', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const links = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('.side-nav a'),
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('.navbar-nav a'),
     ).map((a) => a.getAttribute('href'));
 
     expect(links).toEqual([
       '/dashboard',
-      '/products',
       '/categories',
       '/suppliers',
+      '/products',
       '/customers',
       '/orders',
       '/stock-movements',

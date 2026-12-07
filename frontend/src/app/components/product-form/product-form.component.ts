@@ -1,11 +1,10 @@
+import { NgFor } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, Input, OnInit, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { finalize, forkJoin } from 'rxjs';
-import { Category } from '../../model/category';
-import { ProductRequest } from '../../model/product';
-import { Supplier } from '../../model/supplier';
+import { finalize } from 'rxjs';
+import { Product, ProductRequest } from '../../model/product';
 import { CategoryService } from '../../service/category.service';
 import { NotificationService } from '../../service/notification.service';
 import { ProductService } from '../../service/product.service';
@@ -14,24 +13,31 @@ import { applyServerErrors } from '../../utils/server-errors';
 import { showError, validationMessage } from '../../utils/validation-messages';
 
 /**
- * Add / edit a product. The form sends a ProductRequest (categoryId + supplierIds),
- * not the Product entity, exactly like the backend expects.
+ * Modal form (child of ProductListComponent / ProductDetailsComponent).
+ * Unlike the instructor's user form, it does NOT send the entity with nested objects:
+ * our backend expects a ProductRequest with categoryId + supplierIds.
  */
 @Component({
   selector: 'app-product-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, NgFor],
   templateUrl: './product-form.component.html',
 })
-export class ProductFormComponent implements OnInit {
-  @Input() id?: string;
+export class ProductFormComponent implements OnInit, OnChanges {
+  @Input() id: number | null = null;
+  @Output() saved = new EventEmitter<Product>();
+  @Output() closed = new EventEmitter<void>();
 
   private productService = inject(ProductService);
   private categoryService = inject(CategoryService);
   private supplierService = inject(SupplierService);
   private notifications = inject(NotificationService);
-  private router = inject(Router);
+
+  // Options of the selects, kept up to date by the services' BehaviorSubjects
+  categories = toSignal(this.categoryService.categories$, { initialValue: [] });
+  suppliers = toSignal(this.supplierService.suppliers$, { initialValue: [] });
 
   // Mirrors dto.ProductRequest: name/sku @NotBlank, price @Positive, stock/reorder @Min(0), categoryId @NotNull
+  private defaults = { name: '', sku: '', price: null, stockQuantity: 0, reorderLevel: 5, categoryId: null, supplierIds: [] };
   form = inject(FormBuilder).group({
     name: ['', [Validators.required]],
     sku: ['', [Validators.required, Validators.maxLength(50)]], // column length = 50
@@ -42,8 +48,6 @@ export class ProductFormComponent implements OnInit {
     supplierIds: [[] as number[]],
   });
 
-  categories = signal<Category[]>([]);
-  suppliers = signal<Supplier[]>([]);
   loading = signal(false);
   saving = signal(false);
   serverError = signal<string | null>(null);
@@ -51,28 +55,25 @@ export class ProductFormComponent implements OnInit {
   showError = (field: string) => showError(this.form.get(field));
   message = (field: string, label: string) => validationMessage(this.form.get(field), label);
 
-  get isEdit(): boolean {
-    return !!this.id;
+  /** ngOnInit: load the select options once. */
+  ngOnInit(): void {
+    this.categoryService.loadAll();
+    this.supplierService.loadAll();
   }
 
-  /** ngOnInit: load the select options (and the product in edit mode) in parallel. */
-  ngOnInit(): void {
+  /** ngOnChanges: the same form instance must react when the parent passes a different item. */
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['id']) return;
+    this.serverError.set(null);
+    if (this.id === null) {
+      this.form.reset(this.defaults);
+      return;
+    }
     this.loading.set(true);
-    forkJoin({
-      categories: this.categoryService.getAll(),
-      suppliers: this.supplierService.getAll(),
-    })
+    this.productService
+      .getById(this.id)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: ({ categories, suppliers }) => {
-          this.categories.set(categories);
-          this.suppliers.set(suppliers);
-        },
-        error: () => this.serverError.set('Categories and suppliers could not be loaded.'),
-      });
-
-    if (this.id) {
-      this.productService.getById(Number(this.id)).subscribe({
         // the entity has nested objects → convert them back to the ids the form uses
         next: (p) =>
           this.form.patchValue({
@@ -82,11 +83,10 @@ export class ProductFormComponent implements OnInit {
             stockQuantity: p.stockQuantity,
             reorderLevel: p.reorderLevel,
             categoryId: p.category.id ?? null,
-            supplierIds: p.suppliers.map((s) => s.id!).filter((id) => id !== undefined),
+            supplierIds: p.suppliers.flatMap((s) => (s.id !== undefined ? [s.id] : [])),
           }),
-        error: () => this.router.navigate(['/products']),
+        error: () => this.closed.emit(),
       });
-    }
   }
 
   isSupplierChecked(supplierId: number): boolean {
@@ -96,9 +96,7 @@ export class ProductFormComponent implements OnInit {
   /** Event binding on each checkbox: add or remove the id from the supplierIds control. */
   toggleSupplier(supplierId: number, checked: boolean): void {
     const current = this.form.controls.supplierIds.value ?? [];
-    this.form.controls.supplierIds.setValue(
-      checked ? [...current, supplierId] : current.filter((id) => id !== supplierId),
-    );
+    this.form.controls.supplierIds.setValue(checked ? [...current, supplierId] : current.filter((id) => id !== supplierId));
   }
 
   save(): void {
@@ -118,17 +116,19 @@ export class ProductFormComponent implements OnInit {
       categoryId: Number(v.categoryId),
       supplierIds: v.supplierIds ?? [],
     };
-    const call = this.isEdit
-      ? this.productService.update(Number(this.id), request)
-      : this.productService.create(request);
+    const call = this.id !== null ? this.productService.update(this.id, request) : this.productService.create(request);
 
     call.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (saved) => {
-        this.notifications.success(`Product "${saved.name}" ${this.isEdit ? 'updated' : 'created'}.`);
-        this.router.navigate(['/products', saved.id]);
+        this.notifications.success(`Product "${saved.name}" ${this.id !== null ? 'updated' : 'created'}.`);
+        this.saved.emit(saved);
       },
-      // 400 → field messages, 409 → duplicate SKU message above the form
+      // 400 → field messages, 409 → duplicate SKU message in the modal
       error: (err: HttpErrorResponse) => this.serverError.set(applyServerErrors(this.form, err)),
     });
+  }
+
+  cancel(): void {
+    this.closed.emit();
   }
 }
